@@ -19,6 +19,10 @@ View PB = PB'leri göster
 Best times (PB) = En iyi süreler (PB)
 Your best time as a new game, and after a + the one in New Game+. It counts when you get to the end of the level. = Yeni Oyun'daki en iyi süreniz ve + işaretinden sonra Yeni Oyun+ süreniz. Bölümün sonuna vardığınızda sayılır.
 Bonus levels = Bonus bölümler
+Numbers on the bars = Çubuklardaki sayılar
+On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = Her çubukta ne kadar kaldığı ve en fazla ne kadar olabileceği: sağlık, hava, depar, soğuk ve en büyük düşmanların sağlığı.
+Damage numbers = Hasar sayıları
+Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = Bir düşman her yaralandığında kaybettiği can puanları üzerinde yükselir. Öldüren vuruş daha büyük ve kırmızıdır.
 ; The levels, as the game calls them
 Caves = Mağaralar
 City of Vilcabamba = Vilcabamba Şehri

@@ -1,12 +1,18 @@
-// Which of its bars the game is drawing, and whether the ammo is written: the clock on the screen keeps clear of them.
+// Which of its bars the game is drawing and where, and whether the ammo is written: the clock on the screen keeps clear of them.
 #pragma once
+#include "games.h"
 
 namespace bars {
 
 enum Corner { LEFT, RIGHT };                      // the upper ones
 
-void init();                                      // in mod_init
+void init(void (*picture)());                     // in mod_init. picture: runs once in every picture, on the game's thread, before its bars
 bool known();                                     // false: the game's code is not as expected; what is shown cannot be told
+bool alive();                                     // is the game drawing pictures with bars now? (not in a film, the inventory...). Any thread
+// One bar: tomb::HEALTH..., and then those of the big enemies. Any thread.
+constexpr int ALL = tomb::BARS + tomb::ENEMIES;
+bool shown(int bar);
+TrmlRect place(int bar, int w, int h);            // where it is, in a window of this size
 // In the game's lines (tomb::HUD_LINES from top to bottom), for the graphics in use. Any thread.
 int shown_end(Corner c);                          // where the lowest of what is shown there ends, with the ammo; 0: nothing
 int shown_enemies();                              // where the bars of the big enemies begin, at the bottom in the middle; HUD_LINES: none

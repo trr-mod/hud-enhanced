@@ -19,6 +19,10 @@ View PB = Προβολή PB
 Best times (PB) = Καλύτεροι χρόνοι (PB)
 Your best time as a new game, and after a + the one in New Game+. It counts when you get to the end of the level. = Ο καλύτερος χρόνος σας στο Νέο παιχνίδι και, μετά από ένα +, αυτός στο Νέο παιχνίδι+. Μετράει όταν φτάσετε στο τέλος του επιπέδου.
 Bonus levels = Επιπλέον επίπεδα
+Numbers on the bars = Αριθμοί στις μπάρες
+On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = Σε κάθε μπάρα, πόσο απομένει και πόσο μπορεί να είναι το πολύ: υγεία, αέρας, σπριντ, κρύο και η υγεία των μεγαλύτερων εχθρών.
+Damage numbers = Αριθμοί ζημιάς
+Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = Κάθε φορά που ένας εχθρός πληγώνεται, οι πόντοι ζωής που έχασε ανεβαίνουν από πάνω του. Το χτύπημα που σκοτώνει είναι μεγαλύτερο και κόκκινο.
 ; The levels, as the game calls them
 Caves = Σπηλιές
 City of Vilcabamba = Πόλη της Vilcabamba

@@ -19,6 +19,10 @@ View PB = PBを見る
 Best times (PB) = 自己ベスト（PB）
 Your best time as a new game, and after a + the one in New Game+. It counts when you get to the end of the level. = ニューゲームでの自己ベストです。+の後はニューゲーム+での記録です。レベルの最後まで到達すると記録されます。
 Bonus levels = ボーナスレベル
+Numbers on the bars = バーの数値
+On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = 各バーに残りと最大値を表示します：体力、空気、ダッシュ、寒さ、そして大きな敵の体力。
+Damage numbers = ダメージの数値
+Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = 敵がダメージを受けるたびに、失ったヒットポイントがその上に浮かび上がります。とどめの一撃は大きく赤く表示されます。
 ; The levels, as the game calls them
 Caves = 洞窟
 City of Vilcabamba = 古代都市ビルカバンバ

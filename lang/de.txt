@@ -19,6 +19,10 @@ View PB = PB anzeigen
 Best times (PB) = Bestzeiten (PB)
 Your best time as a new game, and after a + the one in New Game+. It counts when you get to the end of the level. = Deine Bestzeit im Neuen Spiel und nach einem + die im Neuen Spiel+. Sie zählt, wenn du das Ende des Levels erreichst.
 Bonus levels = Bonuslevel
+Numbers on the bars = Zahlen auf den Balken
+On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = Auf jedem Balken, wie viel übrig ist und wie viel es höchstens sein kann: Gesundheit, Luft, Sprint, Kälte und die Gesundheit der größten Gegner.
+Damage numbers = Schadenszahlen
+Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = Jedes Mal, wenn ein Gegner verletzt wird, steigen die verlorenen Trefferpunkte über ihm auf. Der tödliche Treffer ist größer und rot.
 ; The levels, as the game calls them
 Caves = Die Kavernen
 City of Vilcabamba = Die Stadt Vilcabamba

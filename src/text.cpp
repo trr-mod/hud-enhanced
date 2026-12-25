@@ -8,6 +8,7 @@
 #include <map>
 #include <string>
 #include <tuple>
+#include <vector>
 
 namespace {
 
@@ -69,6 +70,27 @@ bool room_for(int w, int h) {
     return true;
 }
 
+// Writes it into g_bits, m pixels from its corner, on black. w, h: with m all around; false: nothing to draw.
+bool write(const std::wstring& s, Face face, int px, int m, SIZE& size, int& w, int& h) {
+    if (s.empty()) return false;
+    size = begin(s, face, px);
+    w = size.cx + 2 * m;
+    h = size.cy + 2 * m;
+    if (!room_for(w, h)) return false;
+    for (int i = 0; i < h; ++i) std::fill_n(g_bits + static_cast<size_t>(i) * g_w, w, 0u);
+    TextOutW(g_dc, m, m, s.c_str(), static_cast<int>(s.size()));
+    GdiFlush();
+    return true;
+}
+
+// `a` of 255 parts of the colour over what is there.
+void blend(uint32_t& d, uint32_t colour, uint32_t a) {
+    const uint32_t src = colour | 0xFF000000u;
+    uint32_t out = 0;
+    for (int c = 0; c < 32; c += 8) out |= ((((src >> c) & 0xFF) * a + ((d >> c) & 0xFF) * (255 - a) + 127) / 255) << c;
+    d = out;
+}
+
 }  // namespace
 
 void text_language(const char* code) {
@@ -78,14 +100,10 @@ void text_language(const char* code) {
 int text_width(const char* utf8, Face face, int px) { return begin(wide(utf8), face, px).cx; }
 
 void draw_text(const Picture& p, const char* utf8, Face face, int px, int x, int y, Align align, uint32_t colour) {
-    const std::wstring s = wide(utf8);
-    if (s.empty()) return;
-    const SIZE size = begin(s, face, px);
-    const int m = 2, w = size.cx + 2 * m, h = size.cy + 2 * m;   // (some letters reach out of their box)
-    if (!room_for(w, h)) return;
-    for (int i = 0; i < h; ++i) std::fill_n(g_bits + static_cast<size_t>(i) * g_w, w, 0u);
-    TextOutW(g_dc, m, m, s.c_str(), static_cast<int>(s.size()));
-    GdiFlush();
+    const int m = 2;                     // (some letters reach out of their box)
+    SIZE size;
+    int w, h;
+    if (!write(wide(utf8), face, px, m, size, w, h)) return;
     if (align == ALIGN_CENTRE) x -= size.cx / 2;
     else if (align == ALIGN_RIGHT) x -= size.cx;
     x -= m;
@@ -99,12 +117,42 @@ void draw_text(const Picture& p, const char* utf8, Face face, int px, int x, int
                 uint32_t a = g_bits[static_cast<size_t>(i) * g_w + j] & 0xFF;
                 if (!a) continue;
                 if (!pass) a = a * 4 / 5;
-                uint32_t& d = p.pix[static_cast<size_t>(oy + i) * p.w + ox + j];
-                const uint32_t src = rgb[pass] | 0xFF000000u;
-                uint32_t out = 0;
-                for (int c = 0; c < 32; c += 8)
-                    out |= ((((src >> c) & 0xFF) * a + ((d >> c) & 0xFF) * (255 - a) + 127) / 255) << c;
-                d = out;
+                blend(p.pix[static_cast<size_t>(oy + i) * p.w + ox + j], rgb[pass], a);
             }
     }
+}
+
+void draw_outlined(const Picture& p, const char* utf8, int px, uint32_t colour) {
+    const int edge = std::max(1, px / 14), m = edge + 2;
+    SIZE size;
+    int w, h;
+    if (!write(wide(utf8), FACE_TEXT, px, m, size, w, h)) return;
+    // The edge: what is at most that far from the text, first along the lines and then across them.
+    static std::vector<uint8_t> along, around;
+    const size_t all = static_cast<size_t>(w) * h;
+    along.assign(all, 0);
+    around.assign(all, 0);
+    const auto text = [&](int i, int j) { return static_cast<uint8_t>(g_bits[static_cast<size_t>(i) * g_w + j]); };
+    for (int i = 0; i < h; ++i)
+        for (int j = 0; j < w; ++j)
+            for (int k = std::max(0, j - edge); k <= std::min(w - 1, j + edge); ++k)
+                along[static_cast<size_t>(i) * w + j] = std::max(along[static_cast<size_t>(i) * w + j], text(i, k));
+    for (int i = 0; i < h; ++i)
+        for (int k = std::max(0, i - edge); k <= std::min(h - 1, i + edge); ++k)
+            for (int j = 0; j < w; ++j)
+                around[static_cast<size_t>(i) * w + j] = std::max(around[static_cast<size_t>(i) * w + j], along[static_cast<size_t>(k) * w + j]);
+    // The middle of the digits, not of the line: that has room below for letters like "g".
+    TEXTMETRICW line = {};
+    GLYPHMETRICS digit = {};
+    static constexpr MAT2 AS_IT_IS = {{0, 1}, {0, 0}, {0, 0}, {0, 1}};
+    GetTextMetricsW(g_dc, &line);
+    const bool known = GetGlyphOutlineW(g_dc, L'0', GGO_METRICS, &digit, 0, nullptr, &AS_IT_IS) != GDI_ERROR;
+    const int twice = known ? 2 * (m + line.tmAscent - digit.gmptGlyphOrigin.y) + static_cast<int>(digit.gmBlackBoxY) : h;
+    const int x = (p.w - w) / 2, y = (p.h - twice) / 2;
+    for (int i = std::max(0, -y); i < h && y + i < p.h; ++i)
+        for (int j = std::max(0, -x); j < w && x + j < p.w; ++j) {
+            uint32_t& d = p.pix[static_cast<size_t>(y + i) * p.w + x + j];
+            if (const uint32_t a = around[static_cast<size_t>(i) * w + j]) blend(d, 0, a * 9 / 10);
+            if (const uint32_t a = text(i, j)) blend(d, colour, a);
+        }
 }

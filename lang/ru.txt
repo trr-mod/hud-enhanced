@@ -19,6 +19,10 @@ View PB = Показать PB
 Best times (PB) = Лучшее время (PB)
 Your best time as a new game, and after a + the one in New Game+. It counts when you get to the end of the level. = Ваше лучшее время в «Новой игре», а после + — в «Новой игре+». Оно засчитывается, когда вы доходите до конца уровня.
 Bonus levels = Бонусные уровни
+Numbers on the bars = Числа на полосах
+On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = На каждой полосе — сколько осталось и сколько может быть самое большее: здоровье, воздух, рывок, холод и здоровье самых крупных врагов.
+Damage numbers = Числа урона
+Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = Каждый раз, когда враг ранен, над ним поднимаются потерянные очки здоровья. Смертельное попадание крупнее и красное.
 ; The levels, as the game calls them
 Caves = Пещеры
 City of Vilcabamba = Вилькабамба

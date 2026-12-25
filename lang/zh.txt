@@ -19,6 +19,10 @@ View PB = 查看PB
 Best times (PB) = 最佳时间（PB）
 Your best time as a new game, and after a + the one in New Game+. It counts when you get to the end of the level. = 你在新游戏中的最佳时间，+ 之后为新游戏 + 的最佳时间。到达关卡终点时计入。
 Bonus levels = 奖励关卡
+Numbers on the bars = 状态条上的数字
+On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = 在每个状态条上显示剩余值和最大值：生命、空气、冲刺、寒冷，以及大型敌人的生命。
+Damage numbers = 伤害数字
+Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = 敌人每次受伤时，失去的生命值会在其上方升起。致命一击更大且为红色。
 ; The levels, as the game calls them
 Caves = 洞穴
 City of Vilcabamba = 比尔卡班巴城

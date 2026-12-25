@@ -19,6 +19,10 @@ View PB = Näytä PB
 Best times (PB) = Parhaat ajat (PB)
 Your best time as a new game, and after a + the one in New Game+. It counts when you get to the end of the level. = Paras aikasi uudessa pelissä ja +-merkin jälkeen Uusi peli+ -pelissä. Aika lasketaan, kun pääset tason loppuun.
 Bonus levels = Bonustasot
+Numbers on the bars = Luvut palkeissa
+On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = Jokaisessa palkissa jäljellä oleva määrä ja suurin mahdollinen: terveys, ilma, spurtti, kylmyys ja suurimpien vihollisten terveys.
+Damage numbers = Vahinkoluvut
+Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = Aina kun vihollinen haavoittuu, sen menettämät osumapisteet nousevat sen yläpuolelle. Tappava osuma on suurempi ja punainen.
 ; The levels, as the game calls them
 Caves = Luolat
 City of Vilcabamba = Vilcabamban kaupunki

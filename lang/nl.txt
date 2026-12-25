@@ -19,6 +19,10 @@ View PB = PB's bekijken
 Best times (PB) = Beste tijden (PB)
 Your best time as a new game, and after a + the one in New Game+. It counts when you get to the end of the level. = Je beste tijd in een nieuw spel en na een + die in Nieuw spel+. Hij telt als je het einde van het level bereikt.
 Bonus levels = Bonuslevels
+Numbers on the bars = Getallen op de balken
+On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = Op elke balk hoeveel er over is en hoeveel het hoogstens kan zijn: gezondheid, lucht, sprint, kou en de gezondheid van de grootste vijanden.
+Damage numbers = Schadegetallen
+Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = Telkens als een vijand gewond raakt, stijgen de verloren levenspunten boven hem op. De dodelijke treffer is groter en rood.
 ; The levels, as the game calls them
 Caves = Grotten
 City of Vilcabamba = Stad van Vilcabamba

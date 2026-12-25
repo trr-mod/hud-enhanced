@@ -1,9 +1,9 @@
 # HUD Enchanted
 
-Più informazioni sullo schermo mentre giochi, ognuna da accendere, spegnere e mettere dove vuoi. Per ora c'è il cronometro del livello, con il
-tuo tempo migliore. È una mod per TR Mod Loader e **Tomb Raider I-III Remastered**.
+Più informazioni sullo schermo mentre giochi, ognuna da accendere e spegnere: il cronometro del livello con il tuo tempo migliore, i numeri
+sulle barre e i danni sopra i nemici. È una mod per TR Mod Loader e **Tomb Raider I-III Remastered**.
 
-Versione 0.2.1.
+Versione 0.3.
 
 ## Giochi
 
@@ -36,6 +36,8 @@ Con F11, alla pagina "HUD Enchanted", dalla schermata del titolo o mentre giochi
 | Cronometro | nascosto, oppure dove si vede: in alto o in basso, a sinistra, al centro o a destra |
 | Tempo migliore (PB) sotto il cronometro | se si vede; spento, il cronometro mostra solo il tempo del livello |
 | Posizione del cronometro | fissa o dinamica (vedi sotto) |
+| Numeri sulle barre | su ogni barra, il valore attuale e quello massimo |
+| Numeri dei danni | i punti vita che un nemico perde salgono sopra di lui |
 | Visualizza PB | apre l'elenco dei tempi migliori, uno per ogni livello, anche quelli bonus: prima quello in una nuova partita e, dopo un `+`, quello in Nuova partita +. Esc riporta alla pagina della mod |
 
 ### Cronometro
@@ -48,6 +50,31 @@ numero delle munizioni. La sua posizione può essere:
   destra sta subito sotto le barre, a sinistra del numero delle munizioni;
 - **dinamica**: sta al bordo dello schermo e si sposta solo quanto serve, finché ne compare una; quando spariscono torna al suo posto dopo
   poco più di mezzo secondo. Se un'altra mod occupa il punto in cui il gioco disegna le barre resta come quella fissa, e `loader.log` lo dice.
+
+### Numeri sulle barre
+
+Al centro di ogni barra che il gioco mostra c'è `attuale / massimo`, con i valori che usa il gioco:
+
+| Barra | Massimo |
+|---|---|
+| salute | 1000 |
+| aria | 1800, cioè 60 secondi |
+| scatto (III) | 120, cioè 4 secondi |
+| freddo (III) | 600 |
+| nemici più forti | i punti vita di quel nemico |
+
+Nelle sfide i massimi sono quelli della sfida. I numeri compaiono e spariscono con la barra. Se un'altra mod occupa il punto in cui il gioco
+disegna le barre non si vedono, e `loader.log` lo dice.
+
+### Numeri dei danni
+
+Ogni volta che un nemico è colpito, da Lara, da una trappola o da un altro nemico, il numero dei punti vita che ha perso sale sopra di lui
+e svanisce in circa un secondo. Quello del colpo che uccide è più grande e rosso.
+
+- I colpi quasi insieme, come i pallini del fucile o una raffica, sono un numero solo.
+- Il numero è il danno del colpo, anche se al nemico restava meno. Se il nemico esplode è invece quanto gli restava.
+- Si vede solo per il nemico a cui Lara mira e per quelli che lei o l'inquadratura hanno davanti, non per chi combatte dietro un muro.
+- Chi per il gioco non perde davvero punti vita non ha numeri: nel I il doppio di Lara, nel III Sophia e, finché non si trasforma, Tony.
 
 ### Tempi migliori
 
@@ -77,9 +104,10 @@ Serve solo PowerShell 7.
 Il compilatore è quello di `tr-mod-loader`, se quella repository è nella cartella accanto e l'ha già scaricato; altrimenti
 viene scaricato in `.toolchain\` (circa 180 MB, 700 su disco). Non installa nulla: per toglierlo basta cancellare la cartella.
 
-Le prove finiscono ogni livello sul codice di una copia dei tre giochi che non vengono avviati (il gioco vero e proprio è simulato), e
-caricano la mod nel loader compilato, da sola e insieme alle altre mod che trovano compilate nelle cartelle accanto. Servono il gioco (la sua
-cartella viene solo letta) e `tr-mod-loader` compilato; se manca qualcosa viene saltato.
+Le prove usano il codice di una copia dei tre giochi che non vengono avviati (il gioco vero e proprio è simulato): finiscono ogni livello e, in
+un piccolo livello fatto apposta, controllano i numeri sulle barre e i danni. Poi caricano la mod nel loader compilato, da sola e insieme
+alle altre mod che trovano compilate nelle cartelle accanto. Servono il gioco (la sua cartella viene solo letta) e `tr-mod-loader` compilato;
+se manca qualcosa viene saltato. In `build\run-...` restano le immagini di quello che la mod disegna.
 
 `sdk\` è una copia di quella del loader. Per aggiornarla, con le due repository affiancate: `.\tools\update-sdk.ps1`. Una mod
 compilata con un SDK più nuovo del loader installato non parte, e il menu lo dice.
@@ -87,7 +115,8 @@ compilata con un SDK più nuovo del loader installato non parte, e il menu lo di
 ### Aggiungere un'informazione
 
 Ognuna è un file in `src\` come `clock.cpp`: aggiunge le sue voci al menu e la sua vista, e `hud.cpp` la chiama. Dove il gioco disegna barre e
-munizioni lo dice `bars.h`, quando un livello è finito `finish.h`; gli indirizzi nei tre giochi sono in `games.h`.
+munizioni lo dice `bars.h`, dove cade sullo schermo un punto del livello `scene.h`, quando un livello è finito `finish.h`; gli indirizzi nei
+tre giochi sono in `games.h`.
 
 ## Pubblicare una versione
 

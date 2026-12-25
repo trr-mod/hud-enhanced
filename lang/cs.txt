@@ -19,6 +19,10 @@ View PB = Zobrazit PB
 Best times (PB) = Nejlepší časy (PB)
 Your best time as a new game, and after a + the one in New Game+. It counts when you get to the end of the level. = Váš nejlepší čas v Nové hře a za + ten v Nové hře+. Počítá se, když dojdete na konec úrovně.
 Bonus levels = Bonusové úrovně
+Numbers on the bars = Čísla na ukazatelích
+On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = Na každém ukazateli kolik zbývá a kolik může být nejvíce: zdraví, vzduch, sprint, chlad a zdraví největších nepřátel.
+Damage numbers = Čísla poškození
+Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = Pokaždé, když je nepřítel zraněn, vystoupají nad ním ztracené body zdraví. Smrtící zásah je větší a červený.
 ; The levels, as the game calls them
 Caves = Jeskyně
 City of Vilcabamba = Město Vilcabamba

@@ -1,9 +1,9 @@
 #include "bars.h"
 
+#include <windows.h>
+
 #include <algorithm>
 #include <atomic>
-
-#include "games.h"
 
 extern "C" {   // for air_hook
 uint32_t g_bars_seen = 0;                         // since the picture before. The game's thread
@@ -18,6 +18,8 @@ constexpr uint32_t ENEMY = 1u << tomb::BARS;      // bit n: the bar n of the gam
 
 std::atomic<uint32_t> g_shown{0};
 std::atomic<bool> g_known{false};
+std::atomic<ULONGLONG> g_last{0};                 // when the last picture was
+void (*g_picture)() = nullptr;
 
 // The game's functions, each called as often as its bar is drawn. What they are given and return goes through as it is.
 using Fn = int64_t (*)(int64_t, int64_t, int64_t, int64_t);
@@ -30,6 +32,8 @@ template <int N> int64_t bar_hook(int64_t a, int64_t b, int64_t c, int64_t d) {
     }
     // The ammo comes first in every picture, shown or not: the one before is complete. (While a menu stops the game nothing changes.)
     g_shown = g_bars_seen;
+    g_last = GetTickCount64();
+    g_picture();
     const int64_t written = g_bar[N](a, b, c, d);
     g_bars_seen = static_cast<int32_t>(written) ? 1u << N : 0;
     return written;
@@ -58,7 +62,8 @@ int end(Corner c, uint32_t of) {                  // the lowest of these
 
 }  // namespace
 
-void init() {
+void init(void (*picture)()) {
+    g_picture = picture;
     static constexpr Fn hooks[tomb::BARS] = {bar_hook<tomb::HEALTH>, nullptr, bar_hook<tomb::DASH>, bar_hook<tomb::COLD>, bar_hook<tomb::AMMO>};
     const auto hook = [](const tomb::Entry& e, Fn fn, Fn* original) {
         return tomb::hook(e, reinterpret_cast<void (*)()>(fn), reinterpret_cast<void**>(original));
@@ -67,10 +72,23 @@ void init() {
     for (int i = 0; i < tomb::BARS; ++i)
         if (const auto& b = tomb::now->bars[i]; hooks[i] && b.draw.rva) ok = ok && hook(b.draw, hooks[i], &g_bar[i]);
     g_known = ok;
-    if (!ok) trml::log("another mod is where the bars are drawn: the clock keeps clear of where they can be, also as Dynamic");
+    if (!ok) trml::log("another mod is where the bars are drawn: they have no numbers, and the clock keeps clear of where they can be, also as Dynamic");
 }
 
 bool known() { return g_known; }
+
+bool alive() { return GetTickCount64() - g_last < 250; }
+
+bool shown(int bar) { return g_known && alive() && g_shown >> bar & 1; }
+
+TrmlRect place(int bar, int w, int h) {
+    const auto px = [h](int lines) { return lines * h / tomb::HUD_LINES; };
+    const int width = px(tomb::BAR_WIDTH), height = px(tomb::BAR_HEIGHT);
+    if (bar >= tomb::BARS) return {(w - width) / 2, px(tomb::ENEMY_LINE - tomb::ENEMY_STEP * (bar - tomb::BARS)), width, height};
+    const auto& b = tomb::now->bars[bar];
+    const int g = graphics();
+    return {b.left[g] ? px(tomb::BAR_EDGE) : w - px(tomb::BAR_EDGE) - width, px(std::max(b.left[g], b.right[g]) - tomb::BAR_HEIGHT), width, height};
+}
 
 int shown_end(Corner c) { return end(c, g_shown); }
 

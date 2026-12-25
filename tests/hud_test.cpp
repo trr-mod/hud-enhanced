@@ -1,10 +1,12 @@
 // The mod on the code of a game's own DLL (a copy, not started): hud_test <the game: 1, 2, 3> <its DLL>, in an empty folder.
-// What the game does after a level (in II and III the level's script) is the real code; the playing of the level, the statistics, the
-// films and cut scenes, the drawing of the bars and the exe's part are played by the test.
+// What the game does after a level (in II and III the level's script) is the real code, and so are its camera, its line of sight and the
+// boxes around its items, in a small level made here; the playing of the level, the statistics, the films and cut scenes, the drawing of
+// the bars and the exe's part are played by the test.
 // Without arguments: only what needs no game.
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -14,8 +16,11 @@
 
 #include "../src/bars.h"
 #include "../src/best.h"
+#include "../src/damage.h"
 #include "../src/games.h"
 #include "../src/names.h"
+#include "../src/scene.h"
+#include "../src/text.h"
 #include "check.h"
 #include "hook.h"
 
@@ -29,6 +34,7 @@ static std::map<std::string, TrmlView> g_views;
 static uint8_t* g_base = nullptr;
 static int g_number = 1;
 static std::string g_log;
+static TrmlTickFn g_tick = nullptr;
 static const TrmlHost kHost = {
     sizeof(TrmlHost), TRML_API,
     [](TrmlMod*, const char* t) { g_log += std::string(t) + "\n"; },
@@ -41,7 +47,7 @@ static const TrmlHost kHost = {
     [](TrmlMod*, const char* id, double v) { g_rows.at(id).value = v; return 1; },
     [](TrmlMod*, const char* id, const char* t) { g_rows.at(id).text = t; return 1; },
     [](TrmlMod*, const char*, int) { return 1; },
-    [](TrmlMod*, TrmlTickFn, void*) { return 1; },
+    [](TrmlMod*, TrmlTickFn fn, void*) { g_tick = fn; return 1; },
     [] { return 1; },
     [] { return uint32_t(1) << (g_number - 1); },
     [] { return g_base; },
@@ -58,16 +64,17 @@ static const TrmlHost kHost = {
 // ---- the game, and the exe's part ----
 
 // Only for this test: what plays a level, what comes after it (I: after a completed level; II, III: the runner of the scripts), the
-// scripts, how many levels they may ask for, the level being played, whether it is a challenge; what is not run, with what it returns.
+// scripts, how many levels they may ask for, the level being played, whether it is a challenge; what makes the camera's view out of where it
+// is (Pose), the animations; what is not run, with what it returns.
 struct Places {
-    uint32_t start_game, after, scripts, most, level, challenge;
+    uint32_t start_game, after, scripts, most, level, challenge, make_view, anims;
     int done, mask;                                  // start_game's answer after a level played to its end, with the level in the mask
     struct { uint32_t rva; int64_t returns; } skipped[8];
 };
 static constexpr Places PLACES[] = {
-    {0x17180, 0x17760, 0, 0, 0x105AB8, 0x4F4CA8, 0x140, 0x3F, {{0x189E0, 0}, {0x55230, 0}, {0x9F870, 0}, {0x1A230, 0}, {0x73A60, 0}}},
-    {0x25580, 0x26D90, 0xFA970, 0x434438, 0x15F208, 0x532DCC, 0x600, 0xFF, {{0x25AE0, -1}, {0x86750, 0}, {0xC8A20, 0}, {0x25E90, 0}, {0x8980, 0}, {0x25520, 0}}},
-    {0x3CE00, 0x3EC70, 0x14AAD0, 0x495498, 0x1B882C, 0x594F0C, 0x600, 0xFF,
+    {0x17180, 0x17760, 0, 0, 0x105AB8, 0x4F4CA8, 0x74450, 0x420D80, 0x140, 0x3F, {{0x189E0, 0}, {0x55230, 0}, {0x9F870, 0}, {0x1A230, 0}, {0x73A60, 0}}},
+    {0x25580, 0x26D90, 0xFA970, 0x434438, 0x15F208, 0x532DCC, 0xA7C20, 0x45EEE8, 0x600, 0xFF, {{0x25AE0, -1}, {0x86750, 0}, {0xC8A20, 0}, {0x25E90, 0}, {0x8980, 0}, {0x25520, 0}}},
+    {0x3CE00, 0x3EC70, 0x14AAD0, 0x495498, 0x1B882C, 0x594F0C, 0xF6A50, 0x4C0D30, 0x600, 0xFF,
      {{0x3D450, -1}, {0xC5E90, 0}, {0xD0580, 0}, {0x121FE0, 0}, {0x3DB20, 0}, {0xAEEE0, 0}, {0x3CDA0, 0}, {0xA3BF0, 0}}}};
 static constexpr uint32_t COMPLETED = 0xAA8;         // of the exe's table: uint32[3], a game each: bit n = level n + 1 was completed
 static const Places* P;
@@ -370,8 +377,381 @@ static void on_the_screen() {
     CHECK(drawn(31) == fixed && fixed > line(g_number == 3 ? 31 : 17) && r.x + r.w < 1920 - line(53));
     g_rows.at("clock_moves").value = 1;
     CHECK(drawn(0) == EDGE && r.x + r.w == 1920 - EDGE);
-    bars::init();                                    // refused, as another mod is there already (this one): then as if it were fixed
+    CHECK(bars::shown(tomb::HEALTH) == false && (picture(1), picture(1), bars::shown(tomb::HEALTH)));
+    bars::init([] {});                               // refused, as another mod is there already (this one): then as if it were fixed
     CHECK(drawn(0) == fixed && g_log.find("another mod") != std::string::npos);
+    picture(1);
+    picture(1);
+    CHECK(bars::alive() && !bars::shown(tomb::HEALTH));
+}
+
+// ---- a small level: one room of 12 by 12 squares, a wall across it but for its ends; Lara, and some enemies ----
+
+struct Pose { int32_t x, y, z; int16_t up, turn, roll; };
+static constexpr int SIDE = 12, WALL = 6, KIND = 7, TALL = 600, ITEMS = 8;
+static uint8_t g_room[tomb::ROOM_SIZE], g_sectors[SIDE * SIDE * 12], g_items[ITEMS * tomb::ITEM_STRIDE], g_anim[0x28];
+static int16_t g_frame[64] = {-150, 150, -TALL, 0, -200, 200};
+static uint8_t* item(int n) { return g_items + static_cast<size_t>(n) * tomb::ITEM_STRIDE; }
+static int16_t& points(int n) { return tomb::field<int16_t>(item(n), tomb::ITEM_HITPOINTS); }
+static int16_t& kind(int n) { return tomb::field<int16_t>(item(n), tomb::ITEM_OBJECT); }
+static uint8_t* object(int n) { return g_base + G->world.objects + static_cast<uint32_t>(n) * tomb::OBJECT_STRIDE; }
+static void put(int n, double x, double z, int16_t is, int16_t hp) {   // in squares
+    int32_t* at = &tomb::field<int32_t>(item(n), tomb::ITEM_POS);
+    at[0] = static_cast<int32_t>(x * 1024);
+    at[1] = 0;
+    at[2] = static_cast<int32_t>(z * 1024);
+    kind(n) = is;
+    points(n) = hp;
+}
+static void listed_items(std::vector<int> n) {
+    *reinterpret_cast<int16_t*>(g_room + tomb::ROOM_ITEM_LIST) = static_cast<int16_t>(n.empty() ? -1 : n[0]);
+    for (size_t i = 0; i < n.size(); ++i) tomb::field<int16_t>(item(n[i]), tomb::ITEM_NEXT_ITEM) = static_cast<int16_t>(i + 1 < n.size() ? n[i + 1] : -1);
+}
+static void look(const Pose& from) {
+    reinterpret_cast<void (*)(const Pose*)>(g_base + P->make_view)(&from);
+    mem<tomb::Point>(G->world.camera) = {from.x, from.y, from.z, 0};
+}
+static void level() {
+    const tomb::World& w = G->world;
+    for (int i = 0; i < SIDE * SIDE; ++i) {
+        uint8_t* s = g_sectors + i * 12;
+        const int x = i / SIDE, z = i % SIDE;
+        const bool wall = x == 0 || z == 0 || x == SIDE - 1 || z == SIDE - 1 || (x == WALL && z < 10);
+        memset(s, 0, 12);
+        s[8] = s[10] = 255;
+        s[9] = static_cast<uint8_t>(wall ? -127 : 0);
+        s[11] = static_cast<uint8_t>(wall ? -127 : -16);
+    }
+    *reinterpret_cast<uint8_t**>(g_room + 0x10) = g_sectors;
+    *reinterpret_cast<int16_t*>(g_room + 0x3C) = *reinterpret_cast<int16_t*>(g_room + 0x3E) = SIDE;
+    *reinterpret_cast<int32_t*>(g_room + 0x38) = -16 * 256;
+    mem<uint8_t*>(w.rooms) = g_room;
+    mem<int16_t>(w.room_count) = 1;
+    mem<uint8_t*>(w.items) = g_items;
+    mem<uint8_t*>(w.lara_item) = item(0);
+    // The way its animation is written down: one frame; in II and III its length is with it.
+    *reinterpret_cast<const int16_t**>(g_anim) = g_frame;
+    g_anim[8] = 1;
+    g_anim[9] = g_number > 1 ? 20 : 0;
+    mem<uint8_t*>(P->anims) = g_anim;
+    for (const int k : {0, KIND, KIND + 1}) {
+        *reinterpret_cast<int16_t*>(object(k)) = 5;
+        object(k)[tomb::OBJECT_FLAGS] = k == KIND + 1 ? 1 : 3;     // (the last one is no enemy: a thing)
+        *reinterpret_cast<int16_t*>(object(k) + tomb::OBJECT_HITPOINTS) = 20;
+    }
+    put(0, 2.5, 5.5, 0, 734);
+    put(1, 4.5, 5.5, KIND, 20);
+    put(2, 8.5, 5.5, KIND, 20);                      // (behind the wall)
+    put(3, 4.5, 3.5, KIND + 1, 20);
+    listed_items({3, 0, 1, 2});
+    mem<float>(w.fov) = 0.6f;
+    mem<float>(w.fov_before) = 0.5f;
+    mem<int32_t>(w.frame_frac) = 256;
+    look({1536, -1000, 5632, 0, 0x4000, 0});         // behind her, towards the first one
+    mem<int32_t>(G->level_timer) = 900;
+}
+
+static std::vector<uint32_t> outlined(const TrmlRect& r, const std::string& s, int px, uint32_t colour) {
+    std::vector<uint32_t> pix(static_cast<size_t>(r.w) * r.h);
+    draw_outlined({pix.data(), r.w, r.h}, s.c_str(), px, colour);
+    return pix;
+}
+static int g_h = 1080;
+static bool placed(const std::string& view, TrmlRect& r) {
+    const TrmlView& v = g_views.at(view);
+    r = {};
+    return v.place(v.user, g_h * 16 / 9, g_h, &r) == 1;
+}
+static std::vector<uint32_t> drawing(const std::string& view, const TrmlRect& r) {
+    const TrmlView& v = g_views.at(view);
+    std::vector<uint32_t> pix(static_cast<size_t>(r.w) * r.h);
+    TrmlFrame f = {sizeof f, r.w, r.h, pix.data(), 1, GetTickCount64(), nullptr};
+    CHECK(v.draw(v.user, &f) == 1);
+    f.fresh = 0;
+    CHECK(v.draw(v.user, &f) == 0);                  // (nothing has changed)
+    return pix;
+}
+// To look at: all that is on the screen now, on a picture of its own, with the bars as the game has them, more or less.
+static void to_look_at(const char* file) {
+    const int w = g_h * 16 / 9;
+    std::vector<uint32_t> all(static_cast<size_t>(w) * g_h);
+    for (int y = 0; y < g_h; ++y)
+        for (int x = 0; x < w; ++x) all[static_cast<size_t>(y) * w + x] = 0xFF000000u | static_cast<uint32_t>(0x3A3226 + (x / 90 + y / 90) % 2 * 0x141210);
+    for (int b = 0; b < bars::ALL; ++b)
+        if (bars::shown(b) && b != tomb::AMMO) {
+            const TrmlRect r = bars::place(b, w, g_h);
+            const int t = g_h / tomb::HUD_LINES;
+            static constexpr uint32_t COLOURS[] = {0xFFB03020, 0xFF3070C0, 0xFF40A040, 0xFF70B0D0, 0, 0xFFC09020, 0xFFC09020, 0xFFC09020, 0xFFC09020};
+            for (int y = 0; y < r.h; ++y)
+                for (int x = 0; x < r.w; ++x) {
+                    const bool rim = y < t || x < t || y >= r.h - t || x >= r.w - t;
+                    all[static_cast<size_t>(r.y + y) * w + r.x + x] = rim ? 0xFF748474 : x < r.w * 7 / 10 ? COLOURS[b] : 0xFF000000;
+                }
+        }
+    for (const auto& [id, v] : g_views) {
+        TrmlRect r;
+        if (id == "clock" || !placed(id, r)) continue;
+        std::vector<uint32_t> pix(static_cast<size_t>(r.w) * r.h);
+        const TrmlFrame f = {sizeof f, r.w, r.h, pix.data(), 1, GetTickCount64(), nullptr};
+        v.draw(v.user, &f);
+        for (int y = 0; y < r.h; ++y)
+            for (int x = 0; x < r.w; ++x) {
+                const uint32_t s = pix[static_cast<size_t>(y) * r.w + x], a = 255 - (s >> 24);
+                uint32_t& d = all[static_cast<size_t>(r.y + y) * w + r.x + x];
+                uint32_t out = 0;
+                for (int c = 0; c < 32; c += 8) out |= std::min(255u, ((s >> c) & 0xFF) + ((d >> c) & 0xFF) * a / 255) << c;
+                d = out;
+            }
+    }
+    const BITMAPFILEHEADER h = {0x4D42, static_cast<DWORD>(54 + all.size() * 4), 0, 0, 54};
+    const BITMAPINFOHEADER i = {40, w, -g_h, 1, 32, 0, 0, 0, 0, 0, 0};
+    std::ofstream out(file, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(&h), sizeof h);
+    out.write(reinterpret_cast<const char*>(&i), sizeof i);
+    out.write(reinterpret_cast<const char*>(all.data()), static_cast<std::streamsize>(all.size() * 4));
+}
+
+// ---- the numbers on the bars ----
+
+static void on_the_bars() {
+    level();
+    const uint32_t mine = g_number == 3 ? 15 : 3;    // the bars of this game
+    int16_t* const info = &mem<int16_t>(G->world.lara_info);
+    info[tomb::INFO_AIR / 2] = 1234;
+    if (g_number == 3) {
+        info[tomb::INFO_SPRINT / 2] = 77;
+        info[tomb::INFO_WARMTH / 2] = 345;
+    }
+    tomb::Boss* const bosses = &mem<tomb::Boss>(G->world.bosses);
+    points(1) = 13;
+    bosses[0] = {item(1), 30, 65, 65};
+    const auto is = [](int bar, const std::string& text) {
+        TrmlRect r;
+        const std::string view = "bar_" + std::to_string(bar);
+        return placed(view, r) && drawing(view, r) == outlined(r, text, r.h * 72 / 100, 0xFFFFFF);
+    };
+    TrmlRect r;
+    for (const int h : {18, 27, 40, 81}) {           // digits in the middle of the bar, at any size ("/" reaches lower)
+        const auto pix = outlined({0, 0, h * 11, h}, "1000", h * 72 / 100, 0xFFFFFF);
+        const auto ink = [&](int y) { return std::any_of(pix.begin() + y * h * 11, pix.begin() + (y + 1) * h * 11, [](uint32_t p) { return (p & 0xFF) > 128; }); };
+        int top = 0, below = 0;
+        while (top < h && !ink(top)) ++top;
+        while (below < h && !ink(h - 1 - below)) ++below;
+        CHECK(top > 0 && below > 0 && std::abs(top - below) <= 1 + h / 20);
+    }
+    for (const uint8_t graphics : {1, 0}) {
+        field<uint8_t>(tomb::IFACE_FLAGS) = graphics;
+        picture(mine, 1);
+        picture(mine, 1);
+        CHECK(is(tomb::HEALTH, "734 / 1000") && is(tomb::AIR, "1234 / 1800") && is(tomb::BARS, "13 / 20"));
+        CHECK(g_number == 3 ? is(tomb::DASH, "77 / 120") && is(tomb::COLD, "345 / 600") : !placed("bar_2", r) && !placed("bar_3", r));
+        CHECK(!placed("bar_4", r) && !placed("bar_6", r));
+        // On them, line for line.
+        CHECK(placed("bar_0", r) && r.x == 1920 - 495 && r.y == 36 && r.w == 468 && r.h == 40);
+        CHECK(placed("bar_1", r) && r.x == (graphics ? 27 : 1920 - 495) && r.y == (graphics ? 36 : 99));
+        CHECK(placed("bar_5", r) && r.x == 960 - 234 && r.y == 981);
+        if (g_number == 3) {
+            CHECK(placed("bar_2", r) && r.x == 1920 - 495 && r.y == (graphics ? 99 : 162));
+            CHECK(placed("bar_3", r) && r.x == (graphics ? 27 : 1920 - 495) && r.y == (graphics ? 99 : 225));
+        }
+        to_look_at(graphics ? "bars.bmp" : "bars-old.bmp");
+    }
+    field<uint8_t>(tomb::IFACE_FLAGS) = 1;
+    picture(1);                                      // only what is there; it follows what changes
+    picture(1);
+    points(0) = -5;
+    picture(1);
+    CHECK(is(tomb::HEALTH, "0 / 1000") && !placed("bar_1", r) && !placed("bar_5", r));
+    points(0) = 734;
+    // A challenge: scales, in percent, of how much she can have and of how much they can take. The game writes them down when it starts, so
+    // here they are empty. (Hers are 0x266 before theirs in all three.)
+    field<uint32_t>(tomb::IFACE_CHALLENGE) = 1;
+    int16_t* const scale = &mem<int16_t>(G->world.toughness);
+    int16_t* const hers = &mem<int16_t>(G->world.toughness - 0x266);
+    CHECK(!hers[field<uint8_t>(0x9E4)] && !scale[2]);
+    hers[field<uint8_t>(0x9E4)] = 120;
+    scale[2] = 150;
+    field<uint8_t>(tomb::IFACE_TOUGHNESS) = 2;
+    picture(1, 1);
+    picture(1, 1);
+    CHECK(is(tomb::HEALTH, "734 / 1200") && is(tomb::BARS, "13 / 30"));
+    hers[field<uint8_t>(0x9E4)] = 50;                // (more than she can have: there is no such bar)
+    picture(1, 1);
+    CHECK(is(tomb::HEALTH, "500 / 500"));
+    hers[field<uint8_t>(0x9E4)] = scale[2] = 0;
+    field<uint32_t>(tomb::IFACE_CHALLENGE) = 0;
+    picture(1);
+    // Between levels; when nothing is being drawn (a film); switched off.
+    mem<uint8_t*>(G->world.lara_item) = nullptr;
+    picture(1);
+    mem<uint8_t*>(G->world.lara_item) = item(0);
+    CHECK(placed("bar_0", r));
+    Sleep(300);
+    CHECK(!placed("bar_0", r));
+    picture(1);
+    CHECK(placed("bar_0", r));
+    g_rows.at("bar_values").value = 0;
+    CHECK(!placed("bar_0", r));
+    g_rows.at("bar_values").value = 1;
+    bosses[0] = {};
+}
+
+// ---- what enemies lose ----
+
+static void on_the_enemies() {
+    level();
+    const auto tick = [](auto&& hers, auto&& others) {   // one of the game's: her move, then all the rest
+        g_tick(nullptr, TRML_TICK_PRE);
+        hers();
+        g_tick(nullptr, TRML_TICK_POST);
+        others();
+        ++mem<int32_t>(G->level_timer);
+    };
+    const auto nothing = [] {};
+    struct Seen { std::string id; TrmlRect r; };
+    const auto seen = [] {
+        picture(0);
+        std::vector<Seen> all;
+        for (int i = 0; g_views.count("hit_" + std::to_string(i)); ++i)
+            if (Seen s = {"hit_" + std::to_string(i), {}}; placed(s.id, s.r)) all.push_back(s);
+        return all;
+    };
+    const auto is = [&](const Seen& s, const std::string& text, bool last) {
+        const int px = g_h * (last ? 62 : 46) / 1000;
+        return s.r.w == px * 4 && drawing(s.id, s.r) == outlined(s.r, text, s.r.h * 2 / 3, last ? 0xFF5A3C : 0xFFE9B0);
+    };
+    const auto again = [&] {                         // as after another level: nobody has been seen yet, no number is there
+        level();
+        mem<int32_t>(G->level_timer) += 100;
+        tick(nothing, nothing);
+        CHECK(seen().empty());
+    };
+
+    // Her shot, once. It is above the enemy, seen from where the camera is, and rises.
+    again();
+    tick([] { points(1) -= 2; }, nothing);
+    auto s = seen();
+    CHECK(s.size() == 1 && is(s[0], "2", false));
+    const TrmlRect first = s[0].r;
+    const double ahead = 4.5 * 1024 - 1536, down = 1000 - TALL;   // the camera looks along x
+    const double y = 540 + down / ahead / 0.6 * 540;
+    CHECK(std::abs(first.x + first.w / 2 - 960) <= 1 && first.y + first.h <= y + 1 && first.y + first.h > y - 30);
+    Sleep(300);
+    s = seen();
+    CHECK(s.size() == 1 && s[0].r.y < first.y - 30 && s[0].r.y > first.y - 97 && s[0].r.x == first.x);
+    mem<int32_t>(G->world.frame_frac) = 0;           // the picture of a tick before: it still saw less, so all is larger
+    CHECK((s = seen()).size() == 1);
+    double px = 0, py = 0;
+    CHECK(scene::project({4.5 * 1024, 0, 5.5 * 1024 + 512}, 1920, 1080, px, py) && std::abs(px - (960 - 512 / ahead / 0.5 * 540)) < 1.5 &&
+          std::abs(py - (540 + 1000 / ahead / 0.5 * 540)) < 1.5);
+    mem<int32_t>(G->world.frame_frac) = 256;
+    look({1536, -1000, 5632, 0, -0x4000, 0});        // she looks away, and back
+    CHECK(seen().empty());
+    look({1536, -1000, 5632, 0, 0x4000, 0});
+    CHECK(seen().size() == 1);
+    // The next ones are beside it; what is lost at once is one number; the last one is large. Then they are gone.
+    tick(nothing, [] { points(1) -= 4; });           // (a grenade, fire, another enemy: not in her move)
+    tick([] { points(1) -= 1; }, nothing);
+    s = seen();
+    CHECK(s.size() == 2 && is(s[1], "5", false) && s[1].r.x > first.x + 20);
+    Sleep(200);
+    tick([] { points(1) -= 24; }, nothing);
+    s = seen();
+    CHECK(s.size() == 3 && is(s[2], "24", true) && s[2].r.x < first.x);
+    to_look_at("damage.bmp");
+    tick([] { points(1) -= 3; }, [] { points(1) = tomb::GONE; });   // it is dead: nothing more
+    CHECK(seen().size() == 3);
+    Sleep(1000);
+    s = seen();
+    CHECK(s.size() <= 1);                            // (fading)
+    for (const auto& n : s) CHECK(drawing(n.id, n.r) != outlined(n.r, "24", n.r.h * 2 / 3, 0xFF5A3C));
+    Sleep(200);
+    CHECK(seen().empty());
+
+    // Blown up: it is out of the room's list at once. One that only goes away was not hit.
+    again();
+    tick([] { points(1) = tomb::GONE; tomb::field<uint16_t>(item(1), tomb::ITEM_FLAGS) = tomb::ITEM_HIT; listed_items({3, 0, 2}); }, nothing);
+    CHECK((s = seen()).size() == 1 && is(s[0], "20", true));
+    tomb::field<uint16_t>(item(1), tomb::ITEM_FLAGS) = 0;
+    again();
+    tick([] { points(1) = tomb::GONE; }, nothing);
+    CHECK(seen().empty());
+    // Behind the wall: not shown, but for the one her guns point at, or when the camera is on its side.
+    again();
+    tick([] { points(2) -= 3; }, nothing);
+    CHECK(seen().empty());
+    mem<uint8_t*>(G->world.lara_info + tomb::INFO_TARGET) = item(2);
+    tick([] { points(2) -= 3; }, nothing);
+    CHECK((s = seen()).size() == 1 && is(s[0], "3", false));
+    mem<uint8_t*>(G->world.lara_info + tomb::INFO_TARGET) = nullptr;
+    again();
+    look({10 * 1024, -1000, 5632, 0, -0x4000, 0});
+    tick([] { points(2) -= 3; }, nothing);
+    CHECK((s = seen()).size() == 1 && is(s[0], "3", false));
+    // Who is healed, who comes to the place of another, who is invisible, a thing, Lara: nothing.
+    again();
+    tick([] { points(1) += 5; points(3) -= 1; points(0) -= 100; tomb::field<uint16_t>(item(2), tomb::ITEM_FLAGS) = tomb::ITEM_INVISIBLE; points(2) -= 1; }, nothing);
+    tick([] { kind(1) = 0; points(1) = 3; }, nothing);
+    tick(nothing, nothing);
+    CHECK(seen().empty() && damage::most(item(1)) == 20);
+    tomb::field<uint16_t>(item(2), tomb::ITEM_FLAGS) = 0;
+    // A save that was loaded, another level: what is different now nobody has lost.
+    for (const int later : {-300, 2, 5000}) {
+        again();
+        tick([] { points(1) -= 1; }, nothing);
+        CHECK(seen().size() == 1);
+        mem<int32_t>(G->level_timer) += later;
+        points(1) = 4;
+        tick(nothing, nothing);
+        CHECK(seen().empty());
+    }
+    again();
+    ++field<int32_t>(tomb::IFACE_LEVEL);
+    points(1) = 4;
+    tick(nothing, nothing);
+    --field<int32_t>(tomb::IFACE_LEVEL);
+    CHECK(seen().empty());
+    // Those the game fills up again.
+    for (const int is_kind : {int{tomb::TR1_DOUBLE}, int{tomb::TR3_SOPHIA}, int{tomb::TR3_TONY}}) {
+        object(is_kind)[tomb::OBJECT_FLAGS] = 3;
+        again();
+        kind(1) = static_cast<int16_t>(is_kind);
+        tick(nothing, nothing);
+        const auto hit = [&] { tick([] { points(1) -= 1; }, nothing); return seen().size(); };
+        CHECK(hit() == (is_kind == tomb::TR1_DOUBLE ? g_number != 1 : g_number != 3));
+        again();
+        kind(1) = static_cast<int16_t>(is_kind);
+        tomb::field<int16_t>(item(1), tomb::ITEM_PHASE) = 2;
+        tick(nothing, nothing);
+        CHECK(hit() == (is_kind == tomb::TR3_TONY || (is_kind == tomb::TR1_DOUBLE ? g_number != 1 : g_number != 3)));
+        tomb::field<int16_t>(item(1), tomb::ITEM_PHASE) = 0;
+    }
+    // Many at once: no more than there is room for. Near and tall: still on the screen. Small windows. Switched off.
+    again();
+    look({4 * 1024, -100, 5632, 0, 0x4000, 0});
+    tick([] { points(1) -= 1; }, nothing);
+    for (const int h : {480, 1080, 2160}) {
+        g_h = h;
+        s = seen();
+        CHECK(s.size() == 1 && s[0].r.y >= 0 && s[0].r.x >= 0 && s[0].r.x + s[0].r.w <= h * 16 / 9 && s[0].r.y + s[0].r.h <= h && is(s[0], "1", false));
+    }
+    g_h = 1080;
+    g_rows.at("damage").value = 0;
+    CHECK(seen().empty());
+    Sleep(200);
+    tick([] { points(1) -= 1; }, nothing);
+    g_rows.at("damage").value = 1;
+    CHECK(seen().size() == 1);                       // (only the one of before)
+    // The most one can have: what it began with, if that is more than others of its kind.
+    again();
+    points(1) = 8;
+    CHECK(damage::most(item(1)) == 20);
+    level();
+    points(1) = 90;
+    mem<int32_t>(G->level_timer) += 1000;
+    tick(nothing, nothing);
+    points(1) = 8;
+    CHECK(damage::most(item(1)) == 90);
 }
 
 static void on_the_game(const wchar_t* file) {
@@ -402,7 +782,11 @@ static void on_the_game(const wchar_t* file) {
     CHECK(g_rows.count("time_" + std::to_string(G->levels)) == 1 && !g_rows.count("time_" + std::to_string(G->levels + 1)));
     CHECK(g_rows.at("times").row.kind == TRML_PAGE);   // the best times are on a page of their own, and nothing else is
     for (const auto& [id, r] : g_rows) CHECK(!!(r.row.flags & TRML_ON_PAGE) == (id.rfind("time_", 0) == 0));
+    CHECK(g_tick && g_rows.at("bar_values").value == 1 && g_rows.at("damage").value == 1 && g_views.size() == 1 + bars::ALL + 12);
     best_times();
+    on_the_bars();
+    on_the_enemies();
+    mem<uint8_t*>(G->world.lara_item) = nullptr;
     on_the_screen();
     if (g_failed) printf("%s\n", g_log.c_str());
 }

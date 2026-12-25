@@ -13,3 +13,5 @@ void text_language(const char* code);         // "ja" and "zh" have typefaces of
 int text_width(const char* utf8, Face face, int px);
 // x: its left edge, middle or right edge; y: its middle; colour 0xRRGGBB.
 void draw_text(const Picture& p, const char* utf8, Face face, int px, int x, int y, Align align, uint32_t colour);
+// Digits, in the middle of the picture, with a dark edge all around instead of the shadow: to be read on anything.
+void draw_outlined(const Picture& p, const char* utf8, int px, uint32_t colour);

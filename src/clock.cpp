@@ -149,6 +149,5 @@ bool clock_hud::init(trml::Mod& mod) {
     });
 
     mod.hud("clock", {.place = clock_place, .draw = clock_draw});
-    bars::init();
     return finish::init(completed);
 }
