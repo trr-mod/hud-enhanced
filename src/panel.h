@@ -7,6 +7,7 @@
 
 #include "../sdk/trml.hpp"
 #include "sections.h"
+#include "text.h"
 
 namespace panel {
 
@@ -18,7 +19,7 @@ struct Part {                                     // of a line
 };
 struct Line {
     Size size;
-    uint32_t colour;                              // of the values
+    Ink ink;                                      // of the values
     std::vector<Part> parts;
 };
 using Lines = std::vector<Line>;

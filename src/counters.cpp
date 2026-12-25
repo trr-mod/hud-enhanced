@@ -107,14 +107,14 @@ void show(panel::Lines& to) {
     counters::Line l[counters::MOST];
     const int level = tomb::level(), n = level < 1 ? 0 : counters::lines(level, l);
     for (int i = 0; i < n; ++i)                   // (in another colour when there is no more to do)
-        to.push_back({panel::SMALL, l[i].have >= l[i].of ? trml::theme().hi : trml::theme().bright,
+        to.push_back({panel::SMALL, l[i].have >= l[i].of ? DONE : VALUE,
                       {{trml::tr(l[i].name), std::to_string(l[i].have) + " / " + std::to_string(l[i].of)}}});
 }
 
 }  // namespace
 
 void counters::init(trml::Mod& mod) {
-    panel::section(mod, sections::LEVEL, "level", "level_at", panel::TOP_LEFT, 333, show);
+    panel::section(mod, sections::LEVEL, "level", "level_at", panel::TOP_LEFT, 360, show);
     static constexpr const char* FOUND = "How many you have found, out of all there are in the level: the numbers of the game's statistics.";
     on[0] = mod.toggle("secrets", "Secrets", true, {.desc = FOUND});
     on[1] = mod.toggle("kills", "Kills", true,

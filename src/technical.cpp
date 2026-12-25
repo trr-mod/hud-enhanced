@@ -38,7 +38,7 @@ void technical::lines(panel::Lines& to) {
     }
     if (d.level < 0 || d.level != tomb::level()) return;
     const auto line = [&](int which, std::vector<panel::Part> parts) {
-        if (on[which]) to.push_back({panel::SMALL, trml::theme().bright, std::move(parts)});
+        if (on[which]) to.push_back({panel::SMALL, VALUE, std::move(parts)});
     };
     const auto n = [](int value) { return std::to_string(value); };
     line(SPEED, {{trml::tr("Speed"), n(d.speed), 3}});
@@ -52,7 +52,7 @@ void technical::lines(panel::Lines& to) {
 }
 
 void technical::init(trml::Mod& mod) {
-    panel::section(mod, sections::TECHNICAL, "technical", "tech_at", panel::TOP_RIGHT, 480, lines);
+    panel::section(mod, sections::TECHNICAL, "technical", "tech_at", panel::TOP_RIGHT, 540, lines);
     on[SPEED] = mod.toggle("speed", "Speed", true, {.desc = "How far Lara moves along the ground in one of the game's 30 steps a second. A block of the level is 1024 long."});
     on[UP] = mod.toggle("speed_up", "Vertical speed", true, {.desc = "The same, up (+) and down (-)."});
     on[POSITION] = mod.toggle("position", "Position (X, Y, Z)", true, {.desc = "Where Lara is in the level, in the game's own units: a block is 1024 long, and Y gets smaller as she goes up."});

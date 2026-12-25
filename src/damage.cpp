@@ -60,7 +60,7 @@ void forget() {
 
 struct Shown {
     int lost = 0, step = 0;
-    bool last = false;
+    bool last = false, fresh = false;             // fresh: with the new graphics
     bool operator==(const Shown&) const = default;
 } g_shown[MOST];                                  // the views' thread: what is to be drawn, from place to draw
 
@@ -74,7 +74,7 @@ template <int N> bool number_place(int w, int h, TrmlRect& r) {
     const ULONGLONG age = GetTickCount64() - n.born;
     double x, y;
     if (n.item < 0 || age >= LIFE || !scene::project(n.at, w, h, x, y)) return false;
-    const int px = h * (n.last ? 62 : 46) / 1000;
+    const int px = h * (n.last ? 54 : 40) / 1000;
     r.w = px * 4;
     r.h = px * 3 / 2;
     if (x < 0 || x > w || y > h) return false;
@@ -84,7 +84,7 @@ template <int N> bool number_place(int w, int h, TrmlRect& r) {
     y -= h * 0.09 * (1 - left * left) + r.h / 2.0 + bar;   // (it rises, more and more slowly)
     r.x = std::clamp(static_cast<int>(x) - r.w / 2, 0, std::max(0, w - r.w));
     r.y = std::clamp(static_cast<int>(y) - r.h / 2, h / 40 + bar, std::max(h / 40 + bar, h - r.h));   // (a tall one near her: still on the screen)
-    g_shown[N] = {n.lost, age < FADES ? STEPS : 1 + static_cast<int>((LIFE - age) * (STEPS - 1) / (LIFE - FADES)), n.last};
+    g_shown[N] = {n.lost, age < FADES ? STEPS : 1 + static_cast<int>((LIFE - age) * (STEPS - 1) / (LIFE - FADES)), n.last, tomb::new_graphics()};
     return true;
 }
 template <int N> bool number_draw(const TrmlFrame& f) {
@@ -94,7 +94,7 @@ template <int N> bool number_draw(const TrmlFrame& f) {
     drawn = s;
     memset(f.pixels, 0, static_cast<size_t>(f.w) * f.h * 4);
     const Picture p = {f.pixels, f.w, f.h};
-    draw_outlined(p, std::to_string(s.lost).c_str(), f.h * 2 / 3, s.last ? 0xFF5A3C : 0xFFE9B0);
+    draw_outlined(p, std::to_string(s.lost).c_str(), f.h * 2 / 3, s.last ? KILLED : HURT);
     fade(p, s.step, STEPS);
     return true;
 }

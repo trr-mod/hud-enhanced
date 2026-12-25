@@ -6,6 +6,7 @@
 #include <cstring>
 
 #include "../sdk/trml.hpp"
+#include "font.h"
 #include "games.h"
 
 namespace {
@@ -23,7 +24,9 @@ void begin(const char* row, int value) {          // once: from then on it has o
 bool kept::init() {
     wchar_t dll[MAX_PATH];                        // <the games>\<1, 2, 3>\tomb1_orig.dll
     if (!GetModuleFileNameW(reinterpret_cast<HMODULE>(tomb::base), dll, MAX_PATH)) return false;
-    mods = std::wstring(dll, wcsrchr(dll, L'\\')) + L"\\mods\\";
+    const std::wstring game(dll, wcsrchr(dll, L'\\') + 1);
+    mods = game + L"mods\\";
+    font::from(game + L"TEX\\");
     return true;
 }
 

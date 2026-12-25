@@ -1,4 +1,4 @@
-// The mod on the code of a game's own DLL (a copy, not started): hud_test <the game: 1, 2, 3> <its DLL>, in an empty folder.
+// The mod on the code of a game's own DLL (a copy, not started): hud_test <the game: 1, 2, 3> <its DLL> <its folder TEX>, in an empty folder.
 // What the game does after a level (in II and III the level's script) is the real code, and so are its camera, its line of sight and the
 // boxes around its items, in a small level made here; the playing of the level, the statistics, the films and cut scenes, the drawing of
 // the bars and the exe's part are played by the test.
@@ -13,12 +13,16 @@
 #include <iterator>
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../src/bars.h"
+#include "../src/bc7.h"
 #include "../src/best.h"
 #include "../src/counters.h"
 #include "../src/damage.h"
+#include "../src/enemy_bar.h"
+#include "../src/font.h"
 #include "../src/games.h"
 #include "../src/names.h"
 #include "../src/panel.h"
@@ -74,16 +78,16 @@ static const TrmlHost kHost = {
 
 // Only for this test: what plays a level, what comes after it (I: after a completed level; II, III: the runner of the scripts), the
 // scripts, how many levels they may ask for, the level being played, whether it is a challenge; what makes the camera's view out of where it
-// is (Pose); what is not run, with what it returns.
+// is (Pose); what draws four corners with a colour each, and says on what; what is not run, with what it returns.
 struct Places {
-    uint32_t start_game, after, scripts, most, level, challenge, make_view;
+    uint32_t start_game, after, scripts, most, level, challenge, make_view, corners, on_what;
     int done, mask;                                  // start_game's answer after a level played to its end, with the level in the mask
     struct { uint32_t rva; int64_t returns; } skipped[8];
 };
 static constexpr Places PLACES[] = {
-    {0x17180, 0x17760, 0, 0, 0x105AB8, 0x4F4CA8, 0x74450, 0x140, 0x3F, {{0x189E0, 0}, {0x55230, 0}, {0x9F870, 0}, {0x1A230, 0}, {0x73A60, 0}}},
-    {0x25580, 0x26D90, 0xFA970, 0x434438, 0x15F208, 0x532DCC, 0xA7C20, 0x600, 0xFF, {{0x25AE0, -1}, {0x86750, 0}, {0xC8A20, 0}, {0x25E90, 0}, {0x8980, 0}, {0x25520, 0}}},
-    {0x3CE00, 0x3EC70, 0x14AAD0, 0x495498, 0x1B882C, 0x594F0C, 0xF6A50, 0x600, 0xFF,
+    {0x17180, 0x17760, 0, 0, 0x105AB8, 0x4F4CA8, 0x74450, 0x5E660, 0x5D8E0, 0x140, 0x3F, {{0x189E0, 0}, {0x55230, 0}, {0x9F870, 0}, {0x1A230, 0}, {0x73A60, 0}}},
+    {0x25580, 0x26D90, 0xFA970, 0x434438, 0x15F208, 0x532DCC, 0xA7C20, 0x8FB60, 0x8EDE0, 0x600, 0xFF, {{0x25AE0, -1}, {0x86750, 0}, {0xC8A20, 0}, {0x25E90, 0}, {0x8980, 0}, {0x25520, 0}}},
+    {0x3CE00, 0x3EC70, 0x14AAD0, 0x495498, 0x1B882C, 0x594F0C, 0xF6A50, 0xD6AF0, 0xD5D70, 0x600, 0xFF,
      {{0x3D450, -1}, {0xC5E90, 0}, {0xD0580, 0}, {0x121FE0, 0}, {0x3DB20, 0}, {0xAEEE0, 0}, {0x3CDA0, 0}, {0xA3BF0, 0}}}};
 static constexpr uint32_t COMPLETED = 0xAA8;         // of the exe's table: uint32[3], a game each: bit n = level n + 1 was completed
 static const Places* P;
@@ -181,6 +185,177 @@ static void picture(uint32_t bars, uint32_t enemies = 0) {
             call(G->bars[i].draw.rva - (i == tomb::AIR ? AIR_FIRST : 0), 40 + i, 1, 0);
             CHECK(i == tomb::AIR && g_flying ? g_given[0] == -1 : g_given[0] == 40 + i && g_given[1] == 1);
         }
+}
+
+// ---- the look of the game: its letters, its bars ----
+
+static std::wstring g_letters;                       // the game's folder TEX
+static const char* const NAMES[] = {"Speed", "Vertical speed", "Angle", "Room", "Animation", "Frame", "Secrets", "Kills", "Items", "Crystals"};   // on the screen
+static void speak(const std::string& file);
+static std::vector<std::string> languages();
+
+static std::wstring wide(const std::string& s) {
+    std::wstring w(static_cast<size_t>(MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, nullptr, 0)), 0);
+    MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, w.data(), static_cast<int>(w.size()));
+    w.pop_back();
+    return w;
+}
+static uint32_t light(uint32_t p) { return std::max({p & 0xFF, p >> 8 & 0xFF, p >> 16 & 0xFF}); }
+
+// The bar the game draws for a big enemy with 65% left, by its own code, on 105 by 9 pixels: what it asks for is painted here.
+struct Corners { int x0, y0, x1, y1; uint32_t c[4]; };   // 0xAABBGGRR, clockwise from the one above on the left
+static std::vector<Corners> g_painted;
+static constexpr int GAME_W = 105, GAME_H = 9;
+static std::vector<uint32_t> bar_of_the_game(bool fresh) {
+    stub(P->on_what, reinterpret_cast<const void*>(+[] {}));
+    stub(P->corners, reinterpret_cast<const void*>(+[](int x0, int y0, int x1, int y1, int x2, int y2, int x3, int y3, uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint8_t) {
+        CHECK(x0 == x3 && x1 == x2 && y0 == y1 && y2 == y3 && x0 < x1 && y0 < y2);
+        g_painted.push_back({x0, y0, x1, y2, {a, b, c, d}});
+    }));
+    g_painted.clear();
+    field<uint8_t>(tomb::IFACE_FLAGS) = fresh;
+    reinterpret_cast<void (*)(int, int, int)>(g_base + G->enemy_bar.rva)(65, 0, 1);
+    int left = INT_MAX, top = INT_MAX, right = INT_MIN, down = INT_MIN;
+    for (const Corners& q : g_painted) left = std::min(left, q.x0), top = std::min(top, q.y0), right = std::max(right, q.x1), down = std::max(down, q.y1);
+    CHECK(g_painted.size() > 9 && right - left == GAME_W && down - top == GAME_H);
+    std::vector<double> all(GAME_W * GAME_H * 4);    // blue, green, red, how much it covers
+    for (const Corners& q : g_painted)
+        for (int y = q.y0; y < q.y1; ++y)
+            for (int x = q.x0; x < q.x1; ++x) {
+                const double u = (x - q.x0 + 0.5) / (q.x1 - q.x0), v = (y - q.y0 + 0.5) / (q.y1 - q.y0);
+                const auto mix = [&](int bit) {
+                    const auto at = [&](int i) { return (q.c[i] >> bit & 0xFF) / 255.0; };
+                    return (at(0) * (1 - u) + at(1) * u) * (1 - v) + (at(3) * (1 - u) + at(2) * u) * v;
+                };
+                double* const to = &all[static_cast<size_t>((y - top) * GAME_W + x - left) * 4];
+                const double a = mix(24);
+                for (int c = 0; c < 3; ++c) to[c] = to[c] * (1 - a) + mix(16 - 8 * c) * a;
+                to[3] = to[3] * (1 - a) + a;
+            }
+    std::vector<uint32_t> pix(GAME_W * GAME_H);
+    for (size_t i = 0; i < pix.size(); ++i)
+        for (int c = 0; c < 4; ++c) pix[i] |= static_cast<uint32_t>(std::lround(all[i * 4 + static_cast<size_t>(c)] * 255)) << 8 * c;
+    return pix;
+}
+static int farthest(const std::vector<uint32_t>& a, const std::vector<uint32_t>& b) {   // the two pixels that differ most, in 255 parts
+    int most = a.size() == b.size() ? 0 : 999;
+    for (size_t i = 0; i < a.size() && i < b.size(); ++i)
+        for (int c = 0; c < 32; c += 8) most = std::max(most, std::abs(static_cast<int>(a[i] >> c & 0xFF) - static_cast<int>(b[i] >> c & 0xFF)));
+    return most;
+}
+
+static void the_games_look(const std::vector<uint32_t> (&theirs)[2]) {
+    for (const bool fresh : {false, true}) {
+        std::vector<uint32_t> mine(GAME_W * GAME_H);
+        draw_enemy_bar({mine.data(), GAME_W, GAME_H}, 654, fresh);   // (66 of the 101 pixels there are inside, as the game does)
+        const int off = farthest(mine, theirs[fresh]);
+        if (off > 3) printf("the bar, graphics %d: %d of 255 parts from the game's\n", fresh, off);
+        CHECK(off <= (fresh ? 3 : 0));
+    }
+    // A letter of the old graphics as large as in its picture is just what is there. ("0": where it is, and where it goes.)
+    struct { int u, v, w, h, x, y, digit; } constexpr ZERO[] = {{135, 22, 14, 15, -1, -14, 12}, {135, 22, 14, 15, -1, -14, 12}, {199, 32, 12, 18, 0, -16, 14}};
+    const auto& zero = ZERO[g_number - 1];
+    std::ifstream file((g_letters + L"FONT0_OG.DDS").c_str(), std::ios::binary);
+    std::string bytes(std::istreambuf_iterator<char>(file), {});
+    CHECK(bytes.size() == 128 + 256 * 256 * 4);
+    field<uint8_t>(tomb::IFACE_FLAGS) = 0;
+    constexpr int W = 420, H = 60, X = 10, Y = 40;
+    std::vector<uint32_t> pix(W * H);
+    font::Letters{font::WESTERN, zero.digit}.write(L"0", pix, W, H, X, Y);
+    bool same = bytes.size() > 128;
+    int covered = 0;
+    for (int y = 0; y < H && same; ++y)
+        for (int x = 0; x < W; ++x) {
+            const int i = x - X - zero.x, j = y - Y - zero.y;
+            uint32_t p = 0;
+            if (i >= 0 && i < zero.w && j >= 0 && j < zero.h) memcpy(&p, &bytes[static_cast<size_t>(128 + ((zero.v + j) * 256 + zero.u + i) * 4)], 4);
+            const uint32_t is = pix[static_cast<size_t>(y * W + x)];
+            covered += p >> 24 == 255;
+            same &= p >> 24 == is >> 24 && (p >> 24 != 255 || p == is);
+        }
+    CHECK(same && covered > 60);
+    // Those of the new graphics are the same letters, in the same places: each is more like that one of the old ones than like any other.
+    constexpr int BOX = 64;
+    for (const auto& [script, text] : {std::pair{font::WESTERN, std::wstring(L"ABCGHQRSadegkpqy0123456789/")}, {font::JAPANESE, std::wstring(L"\u901F\u5EA6\u5411\u304D\u30E0")},
+                                       {font::CHINESE, std::wstring(L"\u901F\u5EA6\u52A8\u753B\u5411")}}) {
+        std::vector<std::vector<uint32_t>> both[2];
+        for (const uint8_t fresh : {0, 1}) {
+            field<uint8_t>(tomb::IFACE_FLAGS) = fresh;
+            for (const wchar_t c : text) {
+                const font::Letters l = {script, 2 * zero.digit};
+                CHECK(l.can({c}) && l.width({c}) > 10 && l.width({c}) < 50);
+                l.write({c}, both[fresh].emplace_back(BOX * BOX), BOX, BOX, X, Y);
+            }
+        }
+        for (size_t i = 0; i < text.size(); ++i) {
+            const auto alike = [&](size_t other) {   // 1: the same. (A thin line can be a little beside where it was)
+                double most = 0;
+                for (int by = 0; by < 25; ++by) {
+                    double both_lit = 0, one = 0, two = 0;
+                    for (int y = 2; y < BOX - 2; ++y)
+                        for (int x = 2; x < BOX - 2; ++x) {
+                            const double a = light(both[1][i][static_cast<size_t>(y * BOX + x)]), b = light(both[0][other][static_cast<size_t>((y + by / 5 - 2) * BOX + x + by % 5 - 2)]);
+                            both_lit += a * b, one += a * a, two += b * b;
+                        }
+                    most = std::max(most, both_lit / std::sqrt(one * two));
+                }
+                return most;
+            };
+            size_t nearest = 0;
+            for (size_t other = 1; other < text.size(); ++other)
+                if (alike(other) > alike(nearest)) nearest = other;
+            if (nearest != i) printf("letter %d of script %d is like %d\n", static_cast<int>(i), script, static_cast<int>(nearest));
+            CHECK(nearest == i);
+        }
+    }
+    // Whatever the mod writes on the screen can be written with them, in every language and with both graphics; but for a sign of the Chinese.
+    std::string without;
+    for (const std::string& language : languages()) {
+        speak(language);
+        const font::Script script = g_language == "ja" ? font::JAPANESE : g_language == "zh" ? font::CHINESE : font::WESTERN;
+        for (const uint8_t fresh : {0, 1}) {
+            field<uint8_t>(tomb::IFACE_FLAGS) = fresh;
+            for (const char* name : NAMES)
+                if (!font::Letters{script, 20}.can(wide(trml::tr(name)))) without += g_language + " " + name + " ";
+            CHECK((font::Letters{font::WESTERN, 20}.can(L"0123456789 / : . + - \u00B0 X Y Z PB FPS")));
+        }
+    }
+    speak("");
+    if (without != "zh Frame zh Frame ") printf("not in the game's letters: %s\n", without.c_str());
+    CHECK(without == "zh Frame zh Frame ");
+    const auto name = [](const char* language, const char* text) {
+        std::vector<uint32_t> p(W * H);
+        text_language(language);
+        draw_text({p.data(), W, H}, text, 24, X, H / 2, ALIGN_LEFT, NAME);
+        const int w = text_width(text, 24);
+        text_language("en");
+        return std::pair{p, w};
+    };
+    for (const char* text : {"X", "Y", "Z", "FPS"}) CHECK(name("ja", text) == name("en", text) && name("zh", text) == name("en", text));   // (their own have none of these)
+    CHECK(name("ja", "\u901F\u5EA6") != name("zh", "\u901F\u5EA6") && name("zh", "\u5E27") != name("en", "X"));
+    // As large as they are asked to be, in the graphics in use. Without the pictures there is a typeface of Windows.
+    const auto drawn = [&](int px) {
+        std::vector<uint32_t> p(W * H * 4);
+        draw_text({p.data(), W, H * 4}, "0", px, W / 2, H * 2, ALIGN_CENTRE, VALUE);
+        int top = H * 4, down = 0;
+        for (int i = 0; i < W * H * 4; ++i)
+            if (p[static_cast<size_t>(i)] >> 24 == 255 && light(p[static_cast<size_t>(i)]) > 0x60) top = std::min(top, i / W), down = std::max(down, i / W);
+        return std::tuple{p, down - top + 1, top + down + 1};
+    };
+    for (const int px : {20, 50, 100}) {
+        std::vector<std::vector<uint32_t>> looks;
+        for (const auto& [folder, fresh] : {std::pair{g_letters, 0}, {g_letters, 1}, {std::wstring(L"nowhere\\"), 1}}) {
+            font::from(folder);
+            field<uint8_t>(tomb::IFACE_FLAGS) = static_cast<uint8_t>(fresh);
+            CHECK((font::Letters{font::WESTERN, 20}.can(L"0")) == (folder == g_letters));
+            const auto [p, tall, twice_middle] = drawn(px);
+            if (std::abs(tall - px * 7 / 10) > 1 + px / 12 || std::abs(twice_middle - H * 4) > 2 + px / 8) printf("%d: tall %d, middle %.1f\n", px, tall, twice_middle / 2.0 - H * 2);
+            CHECK(std::abs(tall - px * 7 / 10) <= 1 + px / 12 && std::abs(twice_middle - H * 4) <= 2 + px / 8);
+            looks.push_back(p);
+        }
+        CHECK(looks[0] != looks[1] && looks[1] != looks[2]);
+    }
+    font::from(g_letters);
 }
 
 // ---- the best times ----
@@ -488,9 +663,9 @@ static void level() {
     mem<int32_t>(G->level_timer) = 900;
 }
 
-static std::vector<uint32_t> outlined(const TrmlRect& r, const std::string& s, int px, uint32_t colour) {
+static std::vector<uint32_t> outlined(const TrmlRect& r, const std::string& s, int px, Ink ink) {
     std::vector<uint32_t> pix(static_cast<size_t>(r.w) * r.h);
-    draw_outlined({pix.data(), r.w, r.h}, s.c_str(), px, colour);
+    draw_outlined({pix.data(), r.w, r.h}, s.c_str(), px, ink);
     return pix;
 }
 static int g_h = 1080;
@@ -507,6 +682,20 @@ static std::vector<uint32_t> drawing(const std::string& view, const TrmlRect& r)
     f.fresh = 0;
     CHECK(v.draw(v.user, &f) == 0);                  // (nothing has changed)
     return pix;
+}
+// With the other graphics it is drawn again, in another way, and back.
+static bool follows_the_graphics(const std::string& view) {
+    const TrmlView& v = g_views.at(view);
+    TrmlRect r;
+    if (!placed(view, r)) return false;
+    const auto before = drawing(view, r);
+    auto pix = before;
+    TrmlFrame f = {sizeof f, r.w, r.h, pix.data(), 0, GetTickCount64(), nullptr};
+    uint8_t& graphics = field<uint8_t>(tomb::IFACE_FLAGS);
+    graphics ^= 1;
+    const bool there = placed(view, r) && r.w == f.w && r.h == f.h && v.draw(v.user, &f) == 1 && pix != before;
+    graphics ^= 1;
+    return placed(view, r) && v.draw(v.user, &f) == 1 && pix == before && there;
 }
 // To look at: all that is on the screen now, on a picture of its own, with the bars as the game has them, more or less.
 static void to_look_at(const char* file, bool clock = false) {   // clock: also the sections at the edge
@@ -565,16 +754,16 @@ static void on_the_bars() {
     const auto is = [](int bar, const std::string& text) {
         TrmlRect r;
         const std::string view = "bar_" + std::to_string(bar);
-        return placed(view, r) && drawing(view, r) == outlined(r, text, r.h * 72 / 100, 0xFFFFFF);
+        return placed(view, r) && drawing(view, r) == outlined(r, text, r.h * 64 / 100, ON_BAR);
     };
     TrmlRect r;
     for (const int h : {18, 27, 40, 81}) {           // digits in the middle of the bar, at any size ("/" reaches lower)
-        const auto pix = outlined({0, 0, h * 11, h}, "1000", h * 72 / 100, 0xFFFFFF);
-        const auto ink = [&](int y) { return std::any_of(pix.begin() + y * h * 11, pix.begin() + (y + 1) * h * 11, [](uint32_t p) { return (p & 0xFF) > 128; }); };
+        const auto pix = outlined({0, 0, h * 11, h}, "1000", h * 64 / 100, ON_BAR);
+        const auto ink = [&](int y) { return std::any_of(pix.begin() + y * h * 11, pix.begin() + (y + 1) * h * 11, [](uint32_t p) { return p >> 24 > 0xA0; }); };
         int top = 0, below = 0;
         while (top < h && !ink(top)) ++top;
         while (below < h && !ink(h - 1 - below)) ++below;
-        CHECK(top > 0 && below > 0 && std::abs(top - below) <= 1 + h / 20);
+        CHECK(top > 0 && below > 0 && std::abs(top - below) <= 1 + h / 15);
     }
     for (const uint8_t graphics : {1, 0}) {
         field<uint8_t>(tomb::IFACE_FLAGS) = graphics;
@@ -591,6 +780,7 @@ static void on_the_bars() {
             CHECK(placed("bar_2", r) && r.x == 1920 - 495 && r.y == (graphics ? 99 : 162));
             CHECK(placed("bar_3", r) && r.x == (graphics ? 27 : 1920 - 495) && r.y == (graphics ? 99 : 225));
         }
+        CHECK(follows_the_graphics("bar_0") && follows_the_graphics("bar_5"));
         to_look_at(graphics ? "bars.bmp" : "bars-old.bmp");
     }
     field<uint8_t>(tomb::IFACE_FLAGS) = 1;
@@ -654,8 +844,8 @@ static void on_the_enemies() {
         return all;
     };
     const auto is = [&](const Seen& s, const std::string& text, bool last) {
-        const int px = g_h * (last ? 62 : 46) / 1000;
-        return s.r.w == px * 4 && drawing(s.id, s.r) == outlined(s.r, text, s.r.h * 2 / 3, last ? 0xFF5A3C : 0xFFE9B0);
+        const int px = g_h * (last ? 54 : 40) / 1000;
+        return s.r.w == px * 4 && drawing(s.id, s.r) == outlined(s.r, text, s.r.h * 2 / 3, last ? KILLED : HURT);
     };
     const auto again = [&] {                         // as after another level: nobody has been seen yet, no number is there
         level();
@@ -695,13 +885,14 @@ static void on_the_enemies() {
     tick([] { points(1) -= 24; }, nothing);
     s = seen();
     CHECK(s.size() == 3 && is(s[2], "24", true) && s[2].r.x < first.x);
+    CHECK(follows_the_graphics(s[0].id));
     to_look_at("damage.bmp");
     tick([] { points(1) -= 3; }, [] { points(1) = tomb::GONE; });   // it is dead: nothing more
     CHECK(seen().size() == 3);
     Sleep(1000);
     s = seen();
     CHECK(s.size() <= 1);                            // (fading)
-    for (const auto& n : s) CHECK(drawing(n.id, n.r) != outlined(n.r, "24", n.r.h * 2 / 3, 0xFF5A3C));
+    for (const auto& n : s) CHECK(drawing(n.id, n.r) != outlined(n.r, "24", n.r.h * 2 / 3, KILLED));
     Sleep(200);
     CHECK(seen().empty());
 
@@ -802,37 +993,50 @@ static void on_the_target() {
     TrmlRect r;
     const auto seen = [&] { picture(0); return placed("target", r); };
     const auto nobody = [&] { aim = nullptr; mem<uint8_t*>(G->world.lara_item) = nullptr; picture(0); mem<uint8_t*>(G->world.lara_item) = item(0); };
-    // How much of it is red, in parts of all, on the line under its rim; how much of the screen behind it can be seen through its rim.
-    const auto red = [&] {
+    // How much of it is red, in parts of all, on the first line that is; how much of the screen behind it can be seen through its rim.
+    const auto red = [&] {                           // (without the numbers, which are over it)
+        double& numbers = g_rows.at("bar_values").value;
+        const double were = std::exchange(numbers, 0);
+        CHECK(placed("target", r));
         const auto pix = drawing("target", r);
-        const int inner = r.w - 2 * std::max(1, r.h / 13);
+        numbers = were;
+        CHECK(placed("target", r));
+        const int rim = r.h * 2 / 9;
         int n = 0;
-        for (int x = 0; x < r.w; ++x) n += (pix[static_cast<size_t>(r.h / 13 + 1) * r.w + x] >> 16 & 0xFF) > 0x80;
-        return static_cast<double>(n) / inner;
+        for (int x = rim; x < r.w - rim; ++x) n += (pix[static_cast<size_t>(rim) * r.w + x] >> 16 & 0xFF) > 0x40;
+        return static_cast<double>(n) / (r.w - 2 * rim);
     };
     const auto solid = [&] { return drawing("target", r)[0] >> 24; };
     // Where the top of the first one should be now, on the screen.
     const auto over = [&](double x, double z, double tall) {
         double px = 0, py = 0;
         CHECK(scene::project({x, -tall, z}, 1920, 1080, px, py));
-        return std::abs(r.x + r.w / 2 - px) <= 1.5 && std::abs(r.y + 36 - py) <= 1.5;
+        return std::abs(r.x + r.w / 2 - px) <= 1.5 && std::abs(r.y + 31 - py) <= 1.5;
     };
 
     nobody();
     CHECK(!seen());
     aim = item(1);
     points(1) = 13;
-    CHECK(seen() && r.w == 216 && r.h == 27 && over(4.5 * 1024, 5.5 * 1024, TALL));
+    CHECK(seen() && r.w == 189 && r.h == 22 && over(4.5 * 1024, 5.5 * 1024, TALL));
+    for (const uint8_t graphics : {0, 1}) {          // (it ends with the new ones)
+        field<uint8_t>(tomb::IFACE_FLAGS) = graphics;
+        CHECK(seen() && std::abs(red() - 13 / 20.0) < 0.01 && follows_the_graphics("target"));
+        to_look_at(graphics ? "target-new.bmp" : "target-old.bmp");
+    }
     // With the numbers of the other bars, or without them.
     const auto with = drawing("target", r);
     CHECK(std::abs(red() - 13 / 20.0) < 0.01 && solid() == 255);
     g_rows.at("bar_values").value = 0;
     CHECK(seen());
     const auto without = drawing("target", r);
-    const auto digits = outlined(r, "13 / 20", r.h * 72 / 100, 0xFFFFFF);
+    const auto digits = outlined(r, "13 / 20", r.h * 64 / 100, ON_BAR);
     CHECK(with != without);
     for (size_t i = 0; i < with.size(); ++i)
-        if (digits[i] == 0 ? with[i] != without[i] : digits[i] == 0xFFFFFFFF && with[i] != 0xFFFFFFFF) { CHECK(!"the numbers on it"); break; }
+        if (digits[i] == 0 ? with[i] != without[i] : digits[i] >> 24 == 255 && with[i] != digits[i]) { CHECK(!"the numbers on it"); break; }
+    std::vector<uint32_t> bar(without.size());
+    draw_enemy_bar({bar.data(), r.w, r.h}, 650, true);
+    CHECK(without == bar);
     g_rows.at("bar_values").value = 1;
     points(1) = 1;
     CHECK(seen() && red() > 0.04 && red() < 0.06);
@@ -920,7 +1124,7 @@ static void on_the_target() {
     look({4 * 1024, -100, 5632, 0, 0x4000, 0});
     for (const int h : {480, 1080, 2160}) {
         g_h = h;
-        CHECK(seen() && r.y >= 0 && r.y + r.h < h / 4 && std::abs(r.x + r.w / 2 - h * 8 / 9) <= 1 && r.h == 6 * h / 240);
+        CHECK(seen() && r.y >= 0 && r.y + r.h < h / 4 && std::abs(r.x + r.w / 2 - h * 8 / 9) <= 1 && r.h == 5 * h / 240);
     }
     g_h = 1080;
     const TrmlRect high = r;
@@ -930,7 +1134,7 @@ static void on_the_target() {
     TrmlRect number;
     bool any = false;
     for (int i = 0; i < 12; ++i)
-        if (placed("hit_" + std::to_string(i), number)) any = number.y >= 27 + 36;
+        if (placed("hit_" + std::to_string(i), number)) any = number.y >= 27 + 31;
     CHECK(any && placed("target", r) && r.y == 27 && high.y == 54);
     look({1536, -1000, 5632, 0, 0x4000, 0});
     g_rows.at("target_bar").value = 0;
@@ -957,7 +1161,7 @@ static void on_the_target() {
         for (int i = 0; i < 12; ++i)
             if (placed("hit_" + std::to_string(i), number)) {
                 if (!bar) without_bar = number.y;
-                else CHECK(std::abs(without_bar - number.y - 36) <= 4 && number.y + number.h <= r.y + 1);
+                else CHECK(std::abs(without_bar - number.y - 31) <= 4 && number.y + number.h <= r.y + 1);
             }
         CHECK(without_bar);
     }
@@ -1180,30 +1384,35 @@ static void on_the_sections() {
     g_rows.at("clock_moves").value = 0;
     field<uint8_t>(tomb::IFACE_FLAGS) = 1;
     picture(0);
-    constexpr int FULL = 97, GAP = 7, EDGE = 32;     // 9% and 3% of 1080
+    constexpr int FULL = 86, GAP = 6, EDGE = 32;     // 8% and 3% of 1080
     TrmlRect r[SECTIONS];
-    const auto lit = [](const std::vector<uint32_t>& pix, uint32_t colour) { return std::count(pix.begin(), pix.end(), 0xFF000000u | colour); };
 
-    // In every language, all inside, on whatever side. (To look at: a few.)
+    // In every language, all inside, on whatever side: with the letters of either graphics, and without them. (To look at: a few.)
     show_all(1);
-    for (const std::string& file : languages()) {
-        speak(file);
-        for (const int at : {1, 5, 6}) {
-            put_at(at);
-            for (int s = 0; s < SECTIONS; ++s) {
-                CHECK(placed(VIEWS[s], r[s]));
-                const auto pix = drawing(VIEWS[s], r[s]);
-                CHECK(!at_the_edge(pix, r[s]));
-                CHECK((s == CLOCK || lit(pix, trml::theme().muted) > 100) && lit(pix, trml::theme().bright) > 100);
-            }
-        }
-        for (const auto& [name, at] : {std::pair{"", 3}, {"it.txt", 1}, {"de.txt", 6}, {"el.txt", 1}, {"ja.txt", 2}})
-            if (file == name) {
+    for (const auto& [folder, fresh] : {std::pair{std::wstring(L"nowhere\\"), 1}, {g_letters, 0}, {g_letters, 1}}) {
+        font::from(folder);
+        field<uint8_t>(tomb::IFACE_FLAGS) = static_cast<uint8_t>(fresh);
+        for (const std::string& file : languages()) {
+            speak(file);
+            for (const int at : {1, 5, 6}) {
                 put_at(at);
-                to_look_at(("sections" + (file.empty() ? "" : "-" + file.substr(0, 2)) + ".bmp").c_str(), true);
+                for (int s = 0; s < SECTIONS; ++s) {
+                    CHECK(placed(VIEWS[s], r[s]));
+                    const auto pix = drawing(VIEWS[s], r[s]);
+                    if (at_the_edge(pix, r[s])) printf("%s %s, graphics %d: too large\n", g_language.c_str(), VIEWS[s], folder == g_letters ? fresh : 2);
+                    CHECK(!at_the_edge(pix, r[s]));
+                    CHECK(std::count_if(pix.begin(), pix.end(), [](uint32_t p) { return p >> 24 == 255 && light(p) > 0x60; }) > 300);
+                }
             }
+            for (const auto& [name, at] : {std::pair{"", 3}, {"it.txt", 1}, {"de.txt", 6}, {"el.txt", 1}, {"ja.txt", 2}, {"zh.txt", 1}})
+                if (file == name) {
+                    put_at(at);
+                    to_look_at(("sections" + (file.empty() ? "" : "-" + file.substr(0, 2)) + (folder != g_letters ? "-windows" : fresh ? "" : "-old") + ".bmp").c_str(), true);
+                }
+        }
     }
     speak("");
+    for (const char* view : VIEWS) CHECK(follows_the_graphics(view));
     // Small and large windows.
     for (const int h : {400, 720, 2160})
         for (const int at : {1, 6}) {
@@ -1211,7 +1420,9 @@ static void on_the_sections() {
             put_at(at);
             for (int s = 0; s < SECTIONS; ++s) {
                 CHECK(placed(VIEWS[s], r[s]) && r[s].x > 0 && r[s].y > 0 && r[s].x + r[s].w < h * 16 / 9 && r[s].y + r[s].h < h);
-                CHECK(!at_the_edge(drawing(VIEWS[s], r[s]), r[s]));
+                const bool cut = at_the_edge(drawing(VIEWS[s], r[s]), r[s]);
+                if (cut) printf("%s at %d, %d lines: too large\n", VIEWS[s], at, h);
+                CHECK(!cut);
             }
         }
     g_h = 1080;
@@ -1516,14 +1727,21 @@ static void on_the_counters() {
     CHECK(placed("level", r));
     std::vector<uint32_t> pix(static_cast<size_t>(r.w) * r.h);
     TrmlFrame f = {sizeof f, r.w, r.h, pix.data(), 1, GetTickCount64(), nullptr};
-    const auto done = [&] { return std::count(pix.begin(), pix.end(), 0xFF000000u | trml::theme().hi); };
+    const auto done = [&] {                          // (the colour is there from dark to light: the parts of it are always the same)
+        static constexpr uint32_t DONE_IN[] = {0xF4F4FF, 0xFFD060, 0xFFC850};
+        return std::count_if(pix.begin(), pix.end(), [&](uint32_t p) {
+            bool is = p >> 24 == 255 && light(p) > 0x90;
+            for (int c = 0; c < 24; c += 8) is &= std::abs(static_cast<int>(p >> c & 0xFF) - static_cast<int>((DONE_IN[g_number - 1] >> c & 0xFF) * light(p) / 255)) <= 6;
+            return is;
+        });
+    };
     CHECK(v.draw(v.user, &f) == 1 && done() == 0);
     f.fresh = 0;
     CHECK(placed("level", r) && v.draw(v.user, &f) == 0);
     points(1) = points(2) = 0;
     mem<uint32_t>(c.kills) = 6;
     CHECK(count() == 3 && is(1, "Kills", 6, 6));
-    CHECK(placed("level", r) && v.draw(v.user, &f) == 1 && done() > 50);
+    CHECK(placed("level", r) && v.draw(v.user, &f) == 1 && done() > 30);
     mem<uint8_t*>(G->world.lara_item) = nullptr;
 }
 
@@ -1666,12 +1884,14 @@ static void on_the_game(const wchar_t* file, bool screen) {
     for (const auto& s : P->skipped)
         if (s.rva) stub(s.rva, s.returns ? reinterpret_cast<const void*>(+[] { return int64_t(-1); }) : reinterpret_cast<const void*>(+[] { return int64_t(0); }));
     stub(P->start_game, reinterpret_cast<const void*>(start_game));
+    const std::vector<uint32_t> theirs[2] = {bar_of_the_game(false), bar_of_the_game(true)};
     for (const auto& b : G->bars) if (b.draw.rva) stub_bar(b.draw);
     stub_bar(G->enemy_bar);
 
     if (g_number != 2) cheats();                     // before this mod or after it: both find their place
     CHECK(trml_mod_init(&kHost, nullptr) == 1);
     if (g_number == 2) cheats();
+    font::from(g_letters);                           // (beside this copy of the DLL there are none)
     CHECK(g_rows.count("time_" + std::to_string(G->levels)) == 1 && !g_rows.count("time_" + std::to_string(G->levels + 1)));
     const auto begins = [](const char* id) { return static_cast<int>(g_rows.at(id).value); };
     // How the rows begin (those that have a value in this version's file would get it from the loader: here they stay as they are without).
@@ -1703,6 +1923,7 @@ static void on_the_game(const wchar_t* file, bool screen) {
         show(LEVEL, 0);
         on_the_screen();                             // (the last one: it ends with another mod where the bars are drawn)
     } else {
+        the_games_look(theirs);
         best_times();
         on_the_bars();
         on_the_enemies();
@@ -1712,11 +1933,26 @@ static void on_the_game(const wchar_t* file, bool screen) {
     if (g_failed) printf("%s\n", g_log.c_str());
 }
 
+static constexpr uint32_t BC7_SUM = 0x93F3F005;
+
 int wmain(int argc, wchar_t** argv) {
     CHECK(best::text(0) == "0:00.0" && best::text(1000) == "0:33.3" && best::text(200000) == "1:51:06.6");
-    if (argc >= 3) {
+    // Squares of BC7 in each of the eight ways, out of thin air: the sum is that of what Direct3D makes of them.
+    uint32_t random = 7, sum = 0x811C9DC5;
+    for (int i = 0; i < 4096; ++i) {
+        uint8_t square[bc7::BYTES];
+        for (uint8_t& b : square) b = static_cast<uint8_t>((random = random * 1664525 + 1013904223) >> 24);
+        square[0] = static_cast<uint8_t>((square[0] >> i % 8 | 1) << i % 8);
+        uint32_t pix[bc7::SIDE * bc7::SIDE];
+        bc7::square(square, pix);
+        for (const uint32_t p : pix) sum = (sum ^ p) * 0x01000193;
+    }
+    if (sum != BC7_SUM) printf("the sum is %08x\n", sum);
+    CHECK(sum == BC7_SUM);
+    if (argc >= 4) {
         g_number = argv[1][0] - L'0';
-        on_the_game(argv[2], argc > 3);
+        g_letters = argv[3] + std::wstring(L"\\");
+        on_the_game(argv[2], argc > 4);
     }
     const int code = finish();
     fflush(stdout);

@@ -8,8 +8,6 @@
 #include "bars.h"
 #include "games.h"
 
-#include "text.h"
-
 namespace {
 
 using namespace panel;
@@ -34,7 +32,7 @@ struct Section {
 int g_count = 0;
 
 // The heights, in hundredths of that of the time and the best time together: so all is as large, whatever there is.
-struct { int height, middle, text; } constexpr SIZES[] = {{62, 32, 50}, {38, 16, 30}, {28, 14, 25}};
+struct { int height, middle, text; } constexpr SIZES[] = {{62, 35, 50}, {38, 18, 30}, {28, 16, 25}};   // (the middle is that of the digits)
 int g_full = 0;
 
 int height(const Lines& lines) {
@@ -58,7 +56,7 @@ int clear(Clear& c, bool fixed, int taken) {
 
 // Where all the sections are now, in a window of this size.
 void arrange(int w, int h) {
-    g_full = std::max(36, h * 9 / 100);
+    g_full = std::max(36, h * 8 / 100);
     const int edge = h * 3 / 100, gap = g_full * 8 / 100;
     for (Section& s : g_sections) {
         s.lines.clear();
@@ -105,38 +103,38 @@ void arrange(int w, int h) {
 // ---- drawing ----
 
 // A value, each character in a box of its own: the others stay where they are while one changes. Returns how wide it is; p null: only that.
-int write(const Picture* p, const std::string& s, int px, int x, int y, uint32_t colour) {
-    const int digit = text_width("0", FACE_TEXT, px), from = x;
+int write(const Picture* p, const std::string& s, int px, int x, int y, Ink ink) {
+    const int digit = text_width("0", px), from = x;
     for (size_t i = 0, n; i < s.size(); i += n) {
         for (n = 1; i + n < s.size() && (s[i + n] & 0xC0) == 0x80;) ++n;
         const std::string one = s.substr(i, n);
-        const int box = one[0] >= '0' && one[0] <= '9' ? digit : one == ":" || one == "." ? digit * 6 / 10 : text_width(one.c_str(), FACE_TEXT, px);
-        if (p) draw_text(*p, one.c_str(), FACE_TEXT, px, x + box / 2, y, ALIGN_CENTRE, colour);
+        const int box = one[0] >= '0' && one[0] <= '9' ? digit : one == ":" || one == "." ? digit * 6 / 10 : text_width(one.c_str(), px);
+        if (p) draw_text(*p, one.c_str(), px, x + box / 2, y, ALIGN_CENTRE, ink);
         x += box;
     }
     return x - from;
 }
 
 void draw_line(const Picture& p, const Line& l, Align align, int y, int edge) {
-    const int px = g_full * SIZES[l.size].text / 100, digit = text_width("0", FACE_TEXT, px), between = digit * 3 / 2;
+    const int px = g_full * SIZES[l.size].text / 100, digit = text_width("0", px), between = digit * 3 / 2;
     struct Wide { int name, value, box; };
     std::vector<Wide> parts;
     int all = -between;
     for (const Part& part : l.parts) {
         text_language(trml::language());          // (only the names: digits look the same everywhere)
-        const int name = part.name.empty() ? 0 : text_width(part.name.c_str(), FACE_TEXT, px) + digit;
+        const int name = part.name.empty() ? 0 : text_width(part.name.c_str(), px) + digit;
         text_language("en");
-        const int value = write(nullptr, part.value, px, 0, 0, 0);
+        const int value = write(nullptr, part.value, px, 0, 0, VALUE);
         parts.push_back({name, value, std::max(value, part.room * digit)});
         all += name + parts.back().box + between;
     }
     int x = align == ALIGN_LEFT ? edge : align == ALIGN_RIGHT ? p.w - all - edge : (p.w - all) / 2;
     for (size_t i = 0; i < parts.size(); ++i) {
         text_language(trml::language());
-        if (parts[i].name) draw_text(p, l.parts[i].name.c_str(), FACE_TEXT, px, x, y, ALIGN_LEFT, trml::theme().muted);
+        if (parts[i].name) draw_text(p, l.parts[i].name.c_str(), px, x, y, ALIGN_LEFT, NAME);
         text_language("en");
         x += parts[i].name;
-        write(&p, l.parts[i].value, px, align == ALIGN_RIGHT ? x + parts[i].box - parts[i].value : x, y, l.colour);
+        write(&p, l.parts[i].value, px, align == ALIGN_RIGHT ? x + parts[i].box - parts[i].value : x, y, l.ink);
         x += parts[i].box + between;
     }
 }
@@ -149,9 +147,9 @@ template <int N> bool place(int w, int h, TrmlRect& r) {
 
 template <int N> bool draw(const TrmlFrame& f) {
     Section& s = g_sections[N];
-    std::string all = std::to_string(side(s.place));
+    std::string all = std::to_string(side(s.place)) + (tomb::new_graphics() ? " new" : "");
     for (const Line& l : s.lines) {
-        all += "\n" + std::to_string(l.size) + " " + std::to_string(l.colour);
+        all += "\n" + std::to_string(l.size) + " " + std::to_string(l.ink);
         for (const Part& p : l.parts) all += "\t" + p.name + "\t" + p.value;
     }
     if (!f.fresh && all == s.shown) return false;
@@ -159,7 +157,7 @@ template <int N> bool draw(const TrmlFrame& f) {
     memset(f.pixels, 0, static_cast<size_t>(f.w) * f.h * 4);
     int top = 0;
     for (const Line& l : s.lines) {
-        draw_line({f.pixels, f.w, f.h}, l, side(s.place), g_full * (top + SIZES[l.size].middle) / 100, std::max(3, g_full / 20));
+        draw_line({f.pixels, f.w, f.h}, l, side(s.place), (g_full * (top + SIZES[l.size].middle) + 50) / 100, std::max(3, g_full / 20));
         top += SIZES[l.size].height;
     }
     return true;

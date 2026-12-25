@@ -8,6 +8,7 @@
 
 #include "bars.h"
 #include "damage.h"
+#include "enemy_bar.h"
 #include "games.h"
 #include "scene.h"
 #include "sections.h"
@@ -20,7 +21,7 @@ trml::Value on;
 bool wanted() { return on && sections::shown(sections::BARS); }
 
 constexpr ULONGLONG STAYS = 600, FADES = 300;     // ms: how long it is there when her guns have left the enemy, or it is dead; when it begins to fade
-constexpr int WIDTH = 48, HEIGHT = 6;             // in the game's lines; the rest of target::LINES is between it and the head
+constexpr int WIDTH = 42, HEIGHT = 5;             // in the game's lines; the rest of target::LINES is between it and the head
 constexpr int STEPS = 16;                         // of the fading
 constexpr double CALM = 150;                      // ms: how slowly the bar follows the head up and down: with every step an enemy takes it nods
 
@@ -35,7 +36,7 @@ uint8_t* g_item = nullptr;                        // whose it is. The game's thr
 
 struct Shown {
     int left = 0, most = 0, step = 0;
-    bool numbers = false;
+    bool numbers = false, fresh = false;          // fresh: with the new graphics
     bool operator==(const Shown&) const = default;
 } g_shown;                                        // the views' thread: what is to be drawn, from place to draw
 
@@ -54,7 +55,7 @@ bool place(int w, int h, TrmlRect& r) {
     r.h = px(HEIGHT);
     r.x = std::clamp(static_cast<int>(x) - r.w / 2, 0, std::max(0, w - r.w));
     r.y = std::clamp(static_cast<int>(y) - px(target::LINES), h / 40, std::max(h / 40, h - r.h));   // (a tall one near her: still on the screen)
-    g_shown = {s.left, s.most, age < FADES ? STEPS : 1 + static_cast<int>((STAYS - age) * (STEPS - 1) / (STAYS - FADES)), values::wanted()};
+    g_shown = {s.left, s.most, age < FADES ? STEPS : 1 + static_cast<int>((STAYS - age) * (STEPS - 1) / (STAYS - FADES)), values::wanted(), tomb::new_graphics()};
     return true;
 }
 
@@ -63,19 +64,8 @@ bool draw(const TrmlFrame& f) {
     const Shown& s = g_shown;
     if (!f.fresh && s == drawn) return false;
     drawn = s;
-    const int rim = std::max(1, f.h / 13), wide = f.w - 2 * rim, high = f.h - 2 * rim;
-    const int full = s.left > 0 ? std::max(1, wide * s.left / s.most) : 0;
-    for (int y = 0; y < f.h; ++y)
-        for (int x = 0; x < f.w; ++x) {
-            const int i = x - rim, j = y - rim;
-            uint32_t c = 0xFF101010;              // the rim; then what is lost, and what is left: lighter at the top
-            if (i >= 0 && i < wide && j >= 0 && j < high) {
-                const auto part = [&](int top, int bottom) { return static_cast<uint32_t>(top + (bottom - top) * j / high); };
-                c = i >= full ? 0xC0301410 : 0xFF000000 | part(0xE8, 0x98) << 16 | part(0x50, 0x18) << 8 | part(0x3C, 0x14);
-            }
-            f.pixels[static_cast<size_t>(y) * f.w + x] = c;
-        }
     const Picture p = {f.pixels, f.w, f.h};
+    draw_enemy_bar(p, s.left > 0 ? std::max(1, 1000 * s.left / s.most) : 0, s.fresh);
     if (s.numbers) values::write(p, s.left, s.most);
     fade(p, s.step, STEPS);
     return true;

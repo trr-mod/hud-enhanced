@@ -27,9 +27,12 @@ template <int BAR> bool value_place(int w, int h, TrmlRect& r) {
 }
 template <int BAR> bool value_draw(const TrmlFrame& f) {
     static uint32_t drawn = 0;
+    static bool as = false;
     const uint32_t v = g_values[BAR];
-    if (!f.fresh && v == drawn) return false;
+    const bool now = tomb::new_graphics();
+    if (!f.fresh && v == drawn && now == as) return false;
     drawn = v;
+    as = now;
     memset(f.pixels, 0, static_cast<size_t>(f.w) * f.h * 4);
     values::write({f.pixels, f.w, f.h}, static_cast<int>(v & 0xFFFF), static_cast<int>(v >> 16));
     return true;
@@ -50,7 +53,7 @@ void values::init(trml::Mod& mod) {
 bool values::wanted() { return on && sections::shown(sections::BARS); }
 
 void values::write(const Picture& bar, int left, int most) {
-    draw_outlined(bar, (std::to_string(left) + " / " + std::to_string(most)).c_str(), bar.h * 72 / 100, 0xFFFFFF);
+    draw_outlined(bar, (std::to_string(left) + " / " + std::to_string(most)).c_str(), bar.h * 64 / 100, ON_BAR);
 }
 
 void values::take() {

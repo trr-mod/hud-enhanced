@@ -39,7 +39,10 @@ foreach ($n in $supported.Keys | Sort-Object) {
     $dll = @("$Game\$n\tomb${n}_orig.dll", "$Game\$n\tomb$n.dll") | Where-Object { Test-Path $_ } |
         Where-Object { (Get-FileHash $_ -Algorithm SHA256).Hash.StartsWith($supported[$n]) } | Select-Object -First 1
     if ($dll) { Copy-Item $dll "$scratch\original$n.dll" }
-    if ($dll) { $runs += @(, @("hud-$n-real", 'hud', @("$n", "..\original$n.dll"))) + @(, @("hud-$n-screen", 'hud', @("$n", "..\original$n.dll", 'screen'))) }
+    if ($dll) {
+        $letters = "`"$Game\$n\TEX`""   # (only read, where they are)
+        $runs += @(, @("hud-$n-real", 'hud', @("$n", "..\original$n.dll", $letters))) + @(, @("hud-$n-screen", 'hud', @("$n", "..\original$n.dll", $letters, 'screen')))
+    }
     else { Skip "the mod on the game's own code, Tomb Raider $n (no supported tomb$n.dll in $Game\$n)" }
     if ($dll -and (Test-Path "$Loader\$n\trml.dll")) {
         # (alone, and with the other mods whose repositories are beside this one, before and after them)

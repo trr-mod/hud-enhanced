@@ -25,10 +25,10 @@ void lines(panel::Lines& to) {
     const int level = tomb::level();
     if (level < 1) return;
     if (with_time)
-        to.push_back({panel::LARGE, trml::theme().bright, {{"", best::text(std::max(0, static_cast<int>(tomb::at<const volatile int32_t>(tomb::now->level_timer))))}}});
+        to.push_back({panel::LARGE, VALUE, {{"", best::text(std::max(0, static_cast<int>(tomb::at<const volatile int32_t>(tomb::now->level_timer))))}}});
     if (with_best) {
         const int best = best::ticks(level, tomb::is_plus(level));
-        to.push_back({panel::MEDIUM, trml::theme().hi, {{"", "PB " + (best ? best::text(best) : "-:--.-")}}});
+        to.push_back({panel::MEDIUM, DONE, {{"", "PB " + (best ? best::text(best) : "-:--.-")}}});
     }
 }
 
@@ -53,7 +53,7 @@ bool clock_hud::init(trml::Mod& mod) {
     const tomb::Game& g = *tomb::now;
     const char* const* names = g.index == 2 ? tomb::TR3_LEVELS : g.index == 1 ? tomb::TR2_LEVELS : tomb::TR1_LEVELS;
     best::open(kept::mods + L"hud", kept::mods + L"levels\\times.txt", names, g.levels);
-    panel::section(mod, sections::CLOCK, "clock", "info_at", panel::TOP_LEFT, 333, lines);
+    panel::section(mod, sections::CLOCK, "clock", "info_at", panel::TOP_LEFT, 360, lines);
     with_time = mod.toggle("clock", "Time of the level", true, {.desc = "Shows the time of the level while you play, the same the game counts for its statistics."});
     with_best = mod.toggle("pb", "Best time (PB)", false,
                            {.desc = "Your best time for the level: a new game and New Game+ have one each. With this off the best times are kept all the same."});

@@ -132,6 +132,7 @@ struct Game {
     int      ammo_low;                            // where it ends when it is written at the bottom of the screen: with the old graphics; 0: never
     World    world;
     Counts   counts;
+    uint32_t letters;                             // the tables of its letters: font.cpp knows what is where in them, the same in all three
 };
 
 inline constexpr Game TR1 = {
@@ -141,7 +142,7 @@ inline constexpr Game TR1 = {
      {{0x1B5C0, {0x48, 0x81, 0xEC, 0x88}, 7}, {}, {40, 40}}},
     {0x70810, {0x4C, 0x8B, 0xDC, 0x55, 0x48, 0x83, 0xEC, 0x60}, 8}, 56, 0,
     {0x33EA90, 0x33E8E0, 0x5AE40, 0x76240, 0x12CF50, 0x127140, 0x2CB920, 0x314B48, 0x314304, 0x2CB8D8, 0x420C40, 0x420C30, 0x420D68, 0x420D78, 0x420DA0, 0x420D80, 0x553E0, 0x59760},
-    {0x4F4BE4, 0x4F4BE6, 0x4F4BDC, 0xC7708, 0xC76F0, 0x420A60, 0}};
+    {0x4F4BE4, 0x4F4BE6, 0x4F4BDC, 0xC7708, 0xC76F0, 0x420A60, 0}, 0xCF740};
 
 inline constexpr Game TR2 = {
     1, 0x434EB0, 0x532D46, 0x532D2C, 23, 19, 19, 23,
@@ -150,7 +151,7 @@ inline constexpr Game TR2 = {
      {{0x365F0, {0x48, 0x81, 0xEC, 0x88}, 7}, {}, {54, 40}}},
     {0xA1A70, {0x4C, 0x8B, 0xDC, 0x55, 0x48, 0x83, 0xEC, 0x60}, 8}, 56, 0,
     {0x37CBB0, 0x37CA00, 0x8C340, 0xBC8F0, 0x16B2C0, 0x165720, 0x309A20, 0x352C68, 0x352424, 0x309A58, 0x434E20, 0x434D30, 0x45EEE0, 0x532700, 0x45EF00, 0x45EEE8, 0x86900, 0x8ABB0},
-    {0x532D40, 0x532D42, 0x532D38, 0x13FEA8, 0xFAC88, 0x434B58, 0}};
+    {0x532D40, 0x532D42, 0x532D38, 0x13FEA8, 0xFAC88, 0x434B58, 0}, 0x102D60};
 
 inline constexpr Game TR3 = {
     2, 0x496C58, 0x594E54, 0x594E28, 26, 21, 20, 26,
@@ -160,7 +161,7 @@ inline constexpr Game TR3 = {
      {{0x49FE0, {0x48, 0x81, 0xEC, 0x88}, 7}, {}, {0, 54}}},   // (with the old graphics the ammo is at the bottom right: ammo_low)
     {0xEEA60, {0x4C, 0x8B, 0xDC, 0x55, 0x48, 0x83, 0xEC, 0x60}, 8}, 66, 204,
     {0x3D6AD0, 0x3D6920, 0xF3FF0, 0x10D000, 0x1C4D70, 0x1BF3E0, 0x363960, 0x398B68, 0x398324, 0x363904, 0x496C80, 0x495E30, 0x496D00, 0x4C0D28, 0x4C0D40, 0x4C0D30, 0xD0730, 0xD4BE0},
-    {0x594E3C, 0x594E3E, 0x594E34, 0x14ADE0, 0x14AE18, 0x495C58, 0x594E20}};
+    {0x594E3C, 0x594E3E, 0x594E34, 0x14ADE0, 0x14AE18, 0x495C58, 0x594E20}, 0x153680};
 
 constexpr const Game& game(uint32_t bit) { return bit == TRML_GAME_TR3 ? TR3 : bit == TRML_GAME_TR2 ? TR2 : TR1; }
 
@@ -174,6 +175,7 @@ inline int level() {                              // the one being played; 0: at
     const uint8_t* const table = at<uint8_t* volatile>(now->iface);
     return table ? *reinterpret_cast<const volatile int32_t*>(table + IFACE_LEVEL) : -1;
 }
+inline bool new_graphics() { return at<uint8_t* volatile>(now->iface)[IFACE_FLAGS] & 1; }   // the player can change it at any time. Any thread
 inline bool has_plus(int level) { return level < now->no_plus_first || level > now->no_plus_last; }
 inline bool is_plus(int level) { return at<volatile uint8_t>(now->plus) && has_plus(level); }   // of the one being played. Any thread
 

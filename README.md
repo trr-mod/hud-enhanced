@@ -4,7 +4,7 @@ Più informazioni sullo schermo mentre giochi, ognuna da accendere e spegnere: i
 le uccisioni, gli oggetti e i cristalli raccolti, i dati tecnici (velocità, posizione, animazione, FPS...), i numeri sulle barre, la salute del nemico a cui
 Lara mira e i danni sopra i nemici. È una mod per TR Mod Loader e **Tomb Raider I-III Remastered**.
 
-Versione 0.7.
+Versione 0.8.
 
 ## Giochi
 
@@ -73,6 +73,15 @@ scelte che aveva cambiato; quelle mai toccate seguono i valori iniziali, quindi 
 Il tasto di una sezione mostra o nasconde solo quello che lì è acceso: se è tutto spento non si vede niente. Quando una
 sezione è nascosta, quelle nello stesso posto ne prendono lo spazio. La scelta resta anche al prossimo avvio. Lo stesso tasto può servire per più
 sezioni: il menu avvisa che è già usato, ma funziona per tutte, e ognuna passa da visibile a nascosta o viceversa.
+
+### Aspetto
+
+Testi e numeri sono scritti con le lettere del gioco e seguono la grafica in uso: con quella classica sono quelle a pixel, con quella nuova quelle
+ridisegnate. Se cambi grafica mentre giochi cambiano subito. Sono dorate nel I, verdi nel II e bianche nel III; i nomi sono un po' più scuri dei valori,
+e i numeri sulle barre più chiari, per leggerli su qualsiasi colore. Anche la barra sul bersaglio cambia con la grafica.
+
+La mod legge le lettere dalla cartella `TEX` del gioco e non ne contiene una copia: se lì hai messo caratteri diversi, nello stesso formato, usa quelli.
+Quando non può leggerli usa un carattere di Windows, e così per le parole con un segno che i caratteri del gioco non hanno ("帧" in cinese).
 
 ### Cronometro
 
@@ -148,8 +157,8 @@ disegna le barre non si vedono, e `loader.log` lo dice.
 
 ### Barra della salute sul bersaglio
 
-Sopra la testa del nemico a cui mirano le armi di Lara c'è una piccola barra rossa con la salute che gli resta. Vale per tutti i nemici, anche
-quelli che hanno già la barra grande in basso. Se i numeri sulle barre sono accesi, ha anche `attuale / massimo`.
+Sopra la testa del nemico a cui mirano le armi di Lara c'è una piccola barra rossa con la salute che gli resta, disegnata come quella che il gioco
+ha per i nemici più forti, classica o nuova. Vale per tutti i nemici, anche quelli che hanno già la barra grande in basso. Se i numeri sulle barre sono accesi, ha anche `attuale / massimo`.
 
 Quando Lara smette di mirare, o il nemico muore, la barra svanisce in poco più di mezzo secondo; se Lara cambia bersaglio passa subito al
 nuovo. Come i numeri dei danni, non c'è per chi non perde davvero punti vita, e non si vede se un'altra mod occupa il punto in cui il gioco
@@ -195,7 +204,7 @@ viene scaricato in `.toolchain\` (circa 180 MB, 700 su disco). Non installa null
 
 Le prove usano il codice di una copia dei tre giochi che non vengono avviati (il gioco vero e proprio è simulato): finiscono ogni livello e, in
 un piccolo livello fatto apposta, controllano i numeri sulle barre, la barra sul bersaglio, i danni, i contatori, i dati tecnici e le sezioni in ogni
-posto dello schermo. Poi caricano la mod nel loader compilato, da sola e insieme alle altre mod che trovano compilate nelle cartelle accanto. Servono il gioco (la sua cartella viene solo letta) e `tr-mod-loader` compilato;
+posto dello schermo, con le due grafiche e in tutte le lingue; la barra dei nemici è confrontata con quella che disegna il codice del gioco. Poi caricano la mod nel loader compilato, da sola e insieme alle altre mod che trovano compilate nelle cartelle accanto. Servono il gioco (la sua cartella viene solo letta) e `tr-mod-loader` compilato;
 se manca qualcosa viene saltato. In `build\run-...` restano le immagini di quello che la mod disegna.
 
 `sdk\` è una copia di quella del loader. Per aggiornarla, con le due repository affiancate: `.\tools\update-sdk.ps1`. Una mod
@@ -206,7 +215,8 @@ compilata con un SDK più nuovo del loader installato non parte, e il menu lo di
 Un dato in più in una sezione è una riga nel suo file (`clock.cpp`, `counters.cpp`, `technical.cpp`): la voce nel menu e il testo. Una sezione in più è
 un file come quelli, con `panel::section` e il suo nome in `sections.h`: del posto, delle barre e del disegno si occupa `panel.cpp`, dell'interruttore
 e del tasto `sections.cpp`. Il resto (`damage.cpp`, `target.cpp`...) aggiunge
-le sue voci e la sua vista; `hud.cpp` chiama tutti. Dove il gioco disegna barre e munizioni lo dice `bars.h`, dove cade sullo schermo un punto
+le sue voci e la sua vista; `hud.cpp` chiama tutti. Si scrive con `text.h`, che prende le lettere del gioco da `font.h` (e quelle nuove, compresse, da `bc7.h`);
+la barra dei nemici è in `enemy_bar.h`. Dove il gioco disegna barre e munizioni lo dice `bars.h`, dove cade sullo schermo un punto
 del livello `scene.h`, chi e che cosa c'è nel livello `items.h`, quando un livello è finito `finish.h`, che cosa era stato scelto nelle versioni
 precedenti `kept.h`; gli indirizzi nei tre giochi sono in `games.h`.
 

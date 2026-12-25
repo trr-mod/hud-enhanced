@@ -50,10 +50,9 @@ __attribute__((naked)) void air_hook() {
         "jmpq *g_air_rest(%rip)\n");
 }
 
-int graphics() { return tomb::at<uint8_t* volatile>(tomb::now->iface)[tomb::IFACE_FLAGS] & 1; }
 
 int end(Corner c, uint32_t of) {                  // the lowest of these
-    const int g = graphics();
+    const int g = tomb::new_graphics();
     int low = 0;
     for (int i = 0; i < tomb::BARS; ++i)
         if (const auto& b = tomb::now->bars[i]; of >> i & 1) low = std::max<int>(low, (c == LEFT ? b.left : b.right)[g]);
@@ -86,7 +85,7 @@ TrmlRect place(int bar, int w, int h) {
     const int width = px(tomb::BAR_WIDTH), height = px(tomb::BAR_HEIGHT);
     if (bar >= tomb::BARS) return {(w - width) / 2, px(tomb::ENEMY_LINE - tomb::ENEMY_STEP * (bar - tomb::BARS)), width, height};
     const auto& b = tomb::now->bars[bar];
-    const int g = graphics();
+    const int g = tomb::new_graphics();
     return {b.left[g] ? px(tomb::BAR_EDGE) : w - px(tomb::BAR_EDGE) - width, px(std::max(b.left[g], b.right[g]) - tomb::BAR_HEIGHT), width, height};
 }
 
@@ -101,10 +100,10 @@ int shown_enemies() {
 
 int most_end(Corner c) { return end(c, (1u << tomb::AMMO) - 1); }
 
-int ammo_room() { return tomb::now->bars[tomb::AMMO].right[graphics()] ? tomb::now->ammo_room : 0; }
+int ammo_room() { return tomb::now->bars[tomb::AMMO].right[tomb::new_graphics()] ? tomb::now->ammo_room : 0; }
 
 Low most_low() {
-    const int ends = graphics() ? 0 : tomb::now->ammo_low;
+    const int ends = tomb::new_graphics() ? 0 : tomb::now->ammo_low;
     return ends ? Low{ends - tomb::AMMO_HEIGHT, ends} : Low{tomb::HUD_LINES, tomb::HUD_LINES};
 }
 
