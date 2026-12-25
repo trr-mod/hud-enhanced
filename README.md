@@ -1,0 +1,114 @@
+# HUD Enchanted
+
+Più informazioni sullo schermo mentre giochi, ognuna da accendere, spegnere e mettere dove vuoi. Per ora c'è il cronometro del livello, con il
+tuo tempo migliore. È una mod per TR Mod Loader e **Tomb Raider I-III Remastered**.
+
+Versione 0.2.1.
+
+## Giochi
+
+| Gioco | Cartella | Stato |
+|---|---|---|
+| Tomb Raider I | `1` | da provare nel gioco |
+| Tomb Raider II | `2` | da provare nel gioco |
+| Tomb Raider III | `3` | da provare nel gioco |
+
+## Installare
+
+Scarica lo zip dell'ultima versione dalle [Release](../../releases/latest) ed estrailo in una cartella qualsiasi, non in quella del gioco.
+
+Serve prima **TR Mod Loader 0.14.1 o successivo** (repository `tr-mod-loader`). Poi, a gioco chiuso:
+
+1. copia il contenuto di `dist\1` nella cartella `1` del gioco per Tomb Raider I, quello di `dist\2` nella `2` per il II
+   e quello di `dist\3` nella `3` per il III: `hud.dll` finisce in `mods`;
+2. se usi Selezione livello (`levels.dll`), aggiornala alla versione 0.9 o successiva: fino alla 0.6 aveva un cronometro suo, e ne vedresti due;
+3. avvia il gioco, premi F11, apri "Loader e mod" e accendi `hud.dll`;
+4. riavvia il gioco.
+
+La prima volta la mod riprende da Selezione livello i tempi migliori e le scelte sul cronometro. I file di quella mod non vengono toccati.
+
+## Usare
+
+Con F11, alla pagina "HUD Enchanted", dalla schermata del titolo o mentre giochi:
+
+| Voce | |
+|---|---|
+| Cronometro | nascosto, oppure dove si vede: in alto o in basso, a sinistra, al centro o a destra |
+| Tempo migliore (PB) sotto il cronometro | se si vede; spento, il cronometro mostra solo il tempo del livello |
+| Posizione del cronometro | fissa o dinamica (vedi sotto) |
+| Visualizza PB | apre l'elenco dei tempi migliori, uno per ogni livello, anche quelli bonus: prima quello in una nuova partita e, dopo un `+`, quello in Nuova partita +. Esc riporta alla pagina della mod |
+
+### Cronometro
+
+Mostra il tempo del livello, lo stesso che il gioco conta per le statistiche, e sotto, se vuoi, il tuo migliore (PB). Si vede in tutti i livelli;
+non nella casa di Lara. Non copre le barre del gioco (salute, aria, scatto, freddo, e in basso al centro quella dei nemici più forti) né il
+numero delle munizioni. La sua posizione può essere:
+
+- **fissa**: lascia sempre libero il posto delle barre e delle munizioni, anche quando non ci sono, e non si muove mai. In alto a
+  destra sta subito sotto le barre, a sinistra del numero delle munizioni;
+- **dinamica**: sta al bordo dello schermo e si sposta solo quanto serve, finché ne compare una; quando spariscono torna al suo posto dopo
+  poco più di mezzo secondo. Se un'altra mod occupa il punto in cui il gioco disegna le barre resta come quella fissa, e `loader.log` lo dice.
+
+### Tempi migliori
+
+Un tempo conta quando il gioco considera completato il livello, anche con il cronometro o il PB nascosti. Se dopo il livello c'è un filmato, è alla
+fine di quello. Ogni livello ne ha due, uno per la nuova partita e uno per la Nuova partita +; i livelli dove la Nuova partita + non esiste
+ne hanno uno solo. Sotto il cronometro c'è quello del tipo di partita che stai giocando.
+
+Non contano le sfide, né un livello lasciato o ricominciato con Selezione livello. Se carichi un salvataggio, il tempo riparte da quello del
+salvataggio, come nelle statistiche. Anche un livello saltato con un trucco conta come finito.
+
+I tempi sono in `mods\hud\times.txt`, un file per ogni gioco: il numero del livello, seguito da `+` per la Nuova partita +, e il tempo. Per
+dimenticarne uno, a gioco chiuso, cancella la sua riga. Finché quel file non c'è, cioè fino al primo tempo nuovo, valgono quelli in
+`mods\levels\times.txt`.
+
+## Lingue
+
+Nel codice i testi sono in inglese; le traduzioni sono in `lang\`, un file per lingua con righe `inglese = traduzione`, per
+tutte le lingue del gioco. Il loader li mostra nella lingua del gioco. I nomi dei livelli sono quelli ufficiali. `build.ps1` controlla che i testi corrispondano al codice.
+
+## Compilare
+
+Serve solo PowerShell 7.
+
+    .\build.ps1          # crea hud.dll in dist\1\mods, dist\2\mods e dist\3\mods
+    .\build.ps1 -Test    # la crea ed esegue le prove
+
+Il compilatore è quello di `tr-mod-loader`, se quella repository è nella cartella accanto e l'ha già scaricato; altrimenti
+viene scaricato in `.toolchain\` (circa 180 MB, 700 su disco). Non installa nulla: per toglierlo basta cancellare la cartella.
+
+Le prove finiscono ogni livello sul codice di una copia dei tre giochi che non vengono avviati (il gioco vero e proprio è simulato), e
+caricano la mod nel loader compilato, da sola e insieme alle altre mod che trovano compilate nelle cartelle accanto. Servono il gioco (la sua
+cartella viene solo letta) e `tr-mod-loader` compilato; se manca qualcosa viene saltato.
+
+`sdk\` è una copia di quella del loader. Per aggiornarla, con le due repository affiancate: `.\tools\update-sdk.ps1`. Una mod
+compilata con un SDK più nuovo del loader installato non parte, e il menu lo dice.
+
+### Aggiungere un'informazione
+
+Ognuna è un file in `src\` come `clock.cpp`: aggiunge le sue voci al menu e la sua vista, e `hud.cpp` la chiama. Dove il gioco disegna barre e
+munizioni lo dice `bars.h`, quando un livello è finito `finish.h`; gli indirizzi nei tre giochi sono in `games.h`.
+
+## Pubblicare una versione
+
+1. Cambia la versione in `src\hud.cpp` (`TRML_MOD`), in `src\hud.rc` (due volte) e in questo README ("Versione ..."): se non coincidono, `build.ps1` si ferma e lo dice.
+2. Prova con `.\build.ps1 -Test` e nel gioco: su GitHub il gioco non c'è, e le prove che ne hanno bisogno vengono saltate.
+3. Fai il commit e il push su `main`.
+
+GitHub compila, esegue le altre prove e pubblica la versione tra le [Release](../../releases), con il tag `v<versione>`, lo zip di
+`dist` e l'elenco dei commit dalla versione precedente. Un push che non cambia la versione non pubblica nulla. Il lavoro è in
+[release.yml](.github/workflows/release.yml); lo stesso zip si fa qui con `.\tools\package.ps1`, che lo mette in `build\`.
+
+## Cartelle
+
+| | |
+|---|---|
+| `src` | la mod |
+| `lang` | le traduzioni |
+| `sdk` | l'interfaccia con il loader |
+| `tests` | le prove |
+| `tools` | il compilatore, il controllo delle traduzioni, la versione e lo zip, `update-sdk.ps1` |
+
+## Licenza
+
+Da scegliere. I file di `sdk` vengono da TR Mod Loader e sono MIT: vedi `sdk\LICENSE`.
