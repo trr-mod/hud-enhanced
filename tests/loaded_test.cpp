@@ -62,7 +62,7 @@ int wmain(int argc, wchar_t** argv) {
     for (const char* bad : {"refused", "cannot", "crashed", "switched off", "another version", "another mod"}) CHECK(log.find(bad) == std::string::npos);
     CHECK(log.find("Level Select has kept until now") != std::string::npos);
     const std::string kept = text_of("mods/hud.ini");
-    for (const char* line : {"clock_at=3", "clock_best=0", "clock_moves=1"}) CHECK(kept.find(line) != std::string::npos);
+    for (const char* line : {"info_at=2", "clock=1", "pb=0", "clock_moves=1", "secrets=1", "kills=1", "items=1"}) CHECK(kept.find(line) != std::string::npos);
     CHECK(text_of("mods/levels/times.txt") == times && GetFileAttributesW(L"mods\\hud\\times.txt") == INVALID_FILE_ATTRIBUTES);
     if (g_failed) printf("%s\n%s\n", log.c_str(), kept.c_str());
     const int code = finish();

@@ -1,4 +1,4 @@
-// Which of its bars the game is drawing and where, and whether the ammo is written: the clock on the screen keeps clear of them.
+// Which of its bars the game is drawing and where, and whether the ammo is written: what is at the edge of the screen keeps clear of them.
 #pragma once
 #include "games.h"
 
@@ -18,5 +18,9 @@ int shown_end(Corner c);                          // where the lowest of what is
 int shown_enemies();                              // where the bars of the big enemies begin, at the bottom in the middle; HUD_LINES: none
 int most_end(Corner c);                           // where the lowest bar that there can be ends, without the ammo
 int ammo_room();                                  // how much the ammo can take beside them, from the right edge; 0: it is not there
+// At the bottom on the right, where III writes the ammo with the old graphics (it takes tomb::now->ammo_room from the edge there too).
+struct Low { int begins, ends; };                 // begins == HUD_LINES: it is not there
+Low most_low();                                   // where it is, when it is written
+int shown_low();                                  // where it begins now
 
 }  // namespace bars

@@ -11,6 +11,7 @@
 
 #include "bars.h"
 #include "games.h"
+#include "items.h"
 #include "scene.h"
 #include "target.h"
 #include "text.h"
@@ -104,28 +105,17 @@ template <int... N> void add_views(trml::Mod& mod, std::integer_sequence<int, N.
 struct Enemy { int16_t object = -1, points = 0, most = 0; };
 std::vector<Enemy> g_enemies;                     // by the number of the item; object -1: none, or not seen yet
 
-uint8_t* items() { return tomb::at<uint8_t*>(tomb::now->world.items); }
-const uint8_t* object(int number) { return &tomb::at<const uint8_t>(tomb::now->world.objects + static_cast<uint32_t>(number) * tomb::OBJECT_STRIDE); }
-bool lives(int number) { return number >= 0 && object(number)[tomb::OBJECT_FLAGS] & 2; }
-
 // Everybody who is in a room now and was not there before.
 void look_round(const uint8_t* lara) {
-    const uint8_t* rooms = tomb::at<const uint8_t*>(tomb::now->world.rooms);
-    const int count = tomb::at<const int16_t>(tomb::now->world.room_count);
-    int left = 0x8000;                            // (more than there can be: a list that goes round has an end too)
-    for (int r = 0; rooms && r < count; ++r)
-        for (int i = *reinterpret_cast<const int16_t*>(rooms + r * tomb::ROOM_SIZE + tomb::ROOM_ITEM_LIST); i >= 0 && left-- > 0;) {
-            uint8_t* const item = items() + i * static_cast<size_t>(tomb::ITEM_STRIDE);
-            const int16_t is = tomb::field<int16_t>(item, tomb::ITEM_OBJECT);
-            if (item != lara && lives(is)) {
-                if (static_cast<size_t>(i) >= g_enemies.size()) g_enemies.resize(static_cast<size_t>(i) + 1);
-                if (Enemy& e = g_enemies[static_cast<size_t>(i)]; e.object != is) {
-                    const int16_t points = tomb::field<int16_t>(item, tomb::ITEM_HITPOINTS);
-                    e = {is, points, points};
-                }
-            }
-            i = tomb::field<int16_t>(item, tomb::ITEM_NEXT_ITEM);
+    items::each([&](int i, uint8_t* item) {
+        const int16_t is = tomb::field<int16_t>(item, tomb::ITEM_OBJECT);
+        if (item == lara || !items::lives(is)) return;
+        if (static_cast<size_t>(i) >= g_enemies.size()) g_enemies.resize(static_cast<size_t>(i) + 1);
+        if (Enemy& e = g_enemies[static_cast<size_t>(i)]; e.object != is) {
+            const int16_t points = tomb::field<int16_t>(item, tomb::ITEM_HITPOINTS);
+            e = {is, points, points};
         }
+    });
 }
 
 // Those who do not lose hit points for good, or not yet: the game fills them up again.
@@ -161,7 +151,6 @@ void damage::init(trml::Mod& mod) {
     on = mod.toggle("damage", "Damage numbers", true,
                     {.desc = "Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red."});
     add_views(mod, std::make_integer_sequence<int, MOST>());
-    mod.on_tick(tick);
 }
 
 // Looked at before and after her move: what her guns do is in it, all the rest (grenades, fire, traps, other enemies) between two of them.
@@ -169,15 +158,15 @@ void damage::tick(int phase) {
     static const uint8_t* level = nullptr;        // the table's level, and its items: another level, or a save that was loaded
     static int number = -1, timer = 0;
     uint8_t* const lara = tomb::at<uint8_t*>(tomb::now->world.lara_item);
-    if (!lara || !items()) return;
+    if (!lara || !items::all()) return;
     if (phase == TRML_TICK_PRE) {
         const int now = tomb::at<const int32_t>(tomb::now->level_timer);
         const int is = *reinterpret_cast<const int32_t*>(tomb::at<const uint8_t*>(tomb::now->iface) + tomb::IFACE_LEVEL);
-        if (level != items() || number != is || now < timer || now > timer + 1) {
+        if (level != items::all() || number != is || now < timer || now > timer + 1) {
             g_enemies.clear();
             forget();
         }
-        level = items();
+        level = items::all();
         number = is;
         timer = now;
         look_round(lara);
@@ -185,7 +174,7 @@ void damage::tick(int phase) {
     for (size_t i = 0; i < g_enemies.size(); ++i) {
         Enemy& e = g_enemies[i];
         if (e.object < 0) continue;
-        uint8_t* const item = items() + i * tomb::ITEM_STRIDE;
+        uint8_t* const item = items::item(static_cast<int>(i));
         const int16_t is = tomb::field<int16_t>(item, tomb::ITEM_OBJECT), points = tomb::field<int16_t>(item, tomb::ITEM_HITPOINTS);
         if (is != e.object) {                     // the place of one that is gone has been taken
             e.object = -1;
@@ -204,13 +193,13 @@ void damage::tick(int phase) {
 
 bool damage::counts(uint8_t* item) {
     const int is = tomb::field<int16_t>(item, tomb::ITEM_OBJECT);
-    return lives(is) && !spared(item, is);
+    return items::lives(is) && !spared(item, is);
 }
 
 int damage::most(uint8_t* item) {
-    const size_t i = static_cast<size_t>(item - items()) / tomb::ITEM_STRIDE;
+    const size_t i = static_cast<size_t>(item - items::all()) / tomb::ITEM_STRIDE;
     const int is = tomb::field<int16_t>(item, tomb::ITEM_OBJECT), points = tomb::field<int16_t>(item, tomb::ITEM_HITPOINTS);
-    int full = lives(is) ? *reinterpret_cast<const int16_t*>(object(is) + tomb::OBJECT_HITPOINTS) : 0;
+    int full = items::lives(is) ? *reinterpret_cast<const int16_t*>(items::object(is) + tomb::OBJECT_HITPOINTS) : 0;
     uint8_t* const table = tomb::at<uint8_t*>(tomb::now->iface);
     if (tomb::field<uint32_t>(table, tomb::IFACE_CHALLENGE) & 1)
         full = std::max(1, full * (&tomb::at<const int16_t>(tomb::now->world.toughness))[table[tomb::IFACE_TOUGHNESS]] / 100);

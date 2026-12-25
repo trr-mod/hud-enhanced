@@ -72,7 +72,7 @@ void init(void (*picture)()) {
     for (int i = 0; i < tomb::BARS; ++i)
         if (const auto& b = tomb::now->bars[i]; hooks[i] && b.draw.rva) ok = ok && hook(b.draw, hooks[i], &g_bar[i]);
     g_known = ok;
-    if (!ok) trml::log("another mod is where the bars are drawn: they have no numbers, and the clock keeps clear of where they can be, also as Dynamic");
+    if (!ok) trml::log("another mod is where the bars are drawn: they have no numbers, and the clock and the counters keep clear of where they can be, also as Dynamic");
 }
 
 bool known() { return g_known; }
@@ -102,5 +102,12 @@ int shown_enemies() {
 int most_end(Corner c) { return end(c, (1u << tomb::AMMO) - 1); }
 
 int ammo_room() { return tomb::now->bars[tomb::AMMO].right[graphics()] ? tomb::now->ammo_room : 0; }
+
+Low most_low() {
+    const int ends = graphics() ? 0 : tomb::now->ammo_low;
+    return ends ? Low{ends - tomb::AMMO_HEIGHT, ends} : Low{tomb::HUD_LINES, tomb::HUD_LINES};
+}
+
+int shown_low() { return g_shown >> tomb::AMMO & 1 ? most_low().begins : tomb::HUD_LINES; }
 
 }  // namespace bars
