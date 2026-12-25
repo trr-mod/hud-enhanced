@@ -2,7 +2,8 @@
 // What the game does after a level (in II and III the level's script) is the real code, and so are its camera, its line of sight and the
 // boxes around its items, in a small level made here; the playing of the level, the statistics, the films and cut scenes, the drawing of
 // the bars and the exe's part are played by the test.
-// It is in two halves that need nothing of each other: with "screen" after those, what is at the edge of the screen; without, all the rest.
+// It is in three parts that need nothing of each other: with "screen" after those, what is at the edge of the screen; with "lara", what she
+// loses and gets back; without, all the rest.
 // Without arguments: only what needs no game.
 #include <windows.h>
 
@@ -193,6 +194,8 @@ static std::wstring g_letters;                       // the game's folder TEX
 static const char* const NAMES[] = {"Speed", "Vertical speed", "Angle", "Room", "Animation", "Frame", "Secrets", "Kills", "Items", "Crystals"};   // on the screen
 static void speak(const std::string& file);
 static std::vector<std::string> languages();
+static bool at_the_edge(const std::vector<uint32_t>& pix, const TrmlRect& r);
+static bool meet(const TrmlRect& a, const TrmlRect& b);
 
 static std::wstring wide(const std::string& s) {
     std::wstring w(static_cast<size_t>(MultiByteToWideChar(CP_UTF8, 0, s.c_str(), -1, nullptr, 0)), 0);
@@ -982,6 +985,208 @@ static void on_the_enemies() {
     CHECK(damage::most(item(1)) == 90);
 }
 
+// ---- what Lara loses, and gets back ----
+
+static void on_lara() {
+    level();
+    int16_t& hers = points(0);
+    const auto tick = [](auto&& in_her_move, auto&& after) {
+        g_tick(nullptr, TRML_TICK_PRE);
+        in_her_move();
+        g_tick(nullptr, TRML_TICK_POST);
+        after();
+        ++mem<int32_t>(G->level_timer);
+    };
+    const auto nothing = [] {};
+    const auto idle = [&] { tick(nothing, nothing); };
+    struct Seen { std::string id; TrmlRect r; };
+    const auto seen = [] {                           // from top to bottom: the newest first
+        picture(1);
+        std::vector<Seen> all;
+        for (int i = 0; g_views.count("lara_" + std::to_string(i)); ++i)
+            if (Seen s = {"lara_" + std::to_string(i), {}}; placed(s.id, s.r)) all.push_back(s);
+        std::sort(all.begin(), all.end(), [](const Seen& a, const Seen& b) { return a.r.y + a.r.h / 2 < b.r.y + b.r.h / 2; });
+        return all;
+    };
+    const auto is = [&](const Seen& s, const std::string& text, bool last = false) {
+        std::vector<uint32_t> pix(static_cast<size_t>(s.r.w) * s.r.h);
+        draw_outlined({pix.data(), s.r.w, s.r.h}, text.c_str(), s.r.h * 2 / 3, text[0] == '-' ? KILLED : HEALED, ALIGN_RIGHT);
+        return s.r.w == g_h * (last ? 54 : 40) / 1000 * 5 && drawing(s.id, s.r) == pix;
+    };
+    const auto again = [&](int16_t with = 734) {     // as after a save that was loaded
+        level();
+        hers = with;
+        mem<int32_t>(G->level_timer) += 7000;
+        static bool there = false;                   // (somewhere else than the time before)
+        tomb::field<int32_t>(item(0), tomb::ITEM_POS) += (there = !there) ? 4000 : 2000;
+        idle();
+        CHECK(seen().empty());
+    };
+    const TrmlRect bar = bars::place(tomb::HEALTH, 1920, 1080);
+
+    // Hurt, in her move or after it: beside her bar, as high as it is. It stays there.
+    for (const bool after : {false, true}) {
+        again();
+        const auto bite = [&] { hers -= 100; };
+        if (after) tick(nothing, bite);
+        else tick(bite, nothing);
+        idle();
+        auto s = seen();
+        CHECK(s.size() == 1 && is(s[0], "-100") && s[0].r.x + s[0].r.w < bar.x && s[0].r.x + s[0].r.w > bar.x - 20);
+        CHECK(std::abs(2 * s[0].r.y + s[0].r.h - 2 * bar.y - bar.h) <= 2 && follows_the_graphics(s[0].id));
+        const auto first = s[0].r;
+        Sleep(300);
+        s = seen();
+        CHECK(s.size() == 1 && s[0].r.y == first.y && is(s[0], "-100"));
+    }
+    // Another one is a number of its own, and the one before makes room; then a medipack, all that was left, and nothing more.
+    tick([&] { hers -= 35; }, nothing);
+    idle();
+    Sleep(150);
+    auto s = seen();
+    CHECK(s.size() == 2 && is(s[0], "-35") && is(s[1], "-100") && !meet({s[0].r.x, s[0].r.y + s[0].r.h / 5, s[0].r.w, s[0].r.h * 3 / 5}, {s[1].r.x, s[1].r.y + s[1].r.h / 5, s[1].r.w, s[1].r.h * 3 / 5}));
+    tick(nothing, [&] { hers = std::min(1000, hers + 500); });
+    idle();
+    Sleep(150);
+    s = seen();
+    CHECK(hers == 1000 && s.size() == 3 && is(s[0], "+401"));
+    Sleep(110);
+    tick([&] { hers = -1; }, nothing);               // (what kills at once; a hit that is more than she had left)
+    idle();
+    Sleep(150);
+    for (const uint8_t graphics : {1, 0}) {
+        field<uint8_t>(tomb::IFACE_FLAGS) = graphics;
+        picture(1);
+        to_look_at(graphics ? "lara.bmp" : "lara-old.bmp");
+    }
+    field<uint8_t>(tomb::IFACE_FLAGS) = 1;
+    s = seen();
+    CHECK(s.size() >= 3 && is(s[0], "-1000", true) && is(s[1], "+401"));
+    tick([&] { hers = -30; }, [&] { hers = tomb::GONE; });
+    idle();
+    CHECK(seen().size() <= 4 && is(seen()[0], "-1000", true));
+    Sleep(1500);
+    s = seen();
+    CHECK(s.size() == 1 && !is(s[0], "-1000", true));   // (fading)
+    Sleep(300);
+    CHECK(seen().empty());
+    again(40);
+    tick([&] { hers -= 100; }, nothing);
+    idle();
+    CHECK((s = seen()).size() == 1 && is(s[0], "-40", true));
+
+    // Fire: a little in every tick is one number that grows, and stays as long as it goes on.
+    again(1000);
+    for (int i = 0; i < 70; ++i) {
+        tick(nothing, [&] { hers -= 7; });
+        Sleep(30);
+        if (i > 0) CHECK(seen().size() == 1);
+        if (i == 40) CHECK(is(seen()[0], "-" + std::to_string(7 * 40)));
+    }
+    idle();
+    CHECK((s = seen()).size() == 1 && is(s[0], "-490"));
+    tick(nothing, [&] { hers += 100; });             // (in the meantime something else)
+    tick(nothing, [&] { hers -= 7; });
+    idle();
+    Sleep(150);
+    CHECK((s = seen()).size() == 2 && is(s[0], "+100") && is(s[1], "-497"));
+
+    // God Mode gives back what she has lost, before this mod's turn or after it, in her move or after: nothing.
+    again(1000);
+    for (int i = 0; i < 4; ++i) {
+        const auto hurt = [&] { hers -= 90; };
+        const auto back = [&] { hers = 1000; };
+        const bool after = i & 1, late = i & 2;
+        for (int n = 0; n < 3; ++n) {
+            if (n == 1 && !after) hurt();
+            if (!late) back();
+            g_tick(nullptr, TRML_TICK_PRE);
+            back();
+            if (n == 1 && after) hurt();
+            if (!late) back();
+            g_tick(nullptr, TRML_TICK_POST);
+            back();
+            ++mem<int32_t>(G->level_timer);
+        }
+        CHECK(seen().empty());
+    }
+
+    // While the inventory is open the level's time goes on by itself, and she does not move: a medipack from there counts, also when something
+    // pushes her as it closes. A save that was loaded, another level, a new beginning: what is different then she has not lost or got back.
+    int32_t* const at = &tomb::field<int32_t>(item(0), tomb::ITEM_POS);
+    again(300);
+    mem<int32_t>(G->level_timer) += 200;
+    hers += 500;
+    at[2] += 100;
+    idle();
+    CHECK((s = seen()).size() == 1 && is(s[0], "+500"));
+    for (int i = 0; i < 6; ++i) {
+        again(300);
+        tick([&] { hers -= 10; }, nothing);
+        idle();
+        CHECK(seen().size() == 1);
+        hers = 900;
+        if (i == 0) mem<int32_t>(G->level_timer) -= 300;
+        if (i == 1) mem<int32_t>(G->level_timer) += 300, at[0] -= 700;
+        if (i == 2) mem<int32_t>(G->level_timer) += 300, at[1] += 256;
+        if (i == 3) mem<int32_t>(G->level_timer) += 300, ++tomb::field<int16_t>(item(0), tomb::ITEM_ANIM);
+        if (i == 4) ++field<int32_t>(tomb::IFACE_LEVEL);
+        if (i == 5) mem<int32_t>(G->level_timer) = 0;
+        idle();
+        idle();
+        CHECK(seen().empty());
+        if (i == 3) --tomb::field<int16_t>(item(0), tomb::ITEM_ANIM);
+        if (i == 4) --field<int32_t>(tomb::IFACE_LEVEL);
+    }
+    mem<uint8_t*>(G->world.lara_item) = nullptr;     // (between levels)
+    idle();
+    CHECK(seen().empty());
+    mem<uint8_t*>(G->world.lara_item) = item(0);
+
+    // More than there is room for; at every size, clear of the bars and on the screen; nothing while no picture is drawn; switched off.
+    again(1000);
+    for (int i = 0; i < 6; ++i) {
+        tick([&] { hers += i % 2 ? 50 : -100; }, nothing);
+        idle();
+    }
+    CHECK((s = seen()).size() == 2);                 // (all at once: what she lost, and what she got back)
+    again(1000);
+    for (int i = 0; i < 6; ++i) {
+        tick([&] { hers -= 101 + i; }, nothing);
+        idle();
+        if (i < 5) Sleep(260);
+    }
+    Sleep(130);
+    s = seen();
+    CHECK(s.size() == 4 && is(s[0], "-106") && is(s[3], "-103"));
+    again(1000);
+    tick([&] { hers = 0; }, nothing);
+    idle();
+    for (const int h : {480, 768, 1080, 1440, 2160}) {
+        g_h = h;
+        for (const uint8_t graphics : {1, 0}) {
+            field<uint8_t>(tomb::IFACE_FLAGS) = graphics;
+            s = seen();
+            const TrmlRect b = bars::place(tomb::HEALTH, h * 16 / 9, h);
+            if (at_the_edge(drawing(s[0].id, s[0].r), s[0].r)) printf("%d lines, graphics %d: %d by %d, the text takes %d\n", h, graphics, s[0].r.w, s[0].r.h, text_width("-1000", s[0].r.h * 2 / 3));
+            CHECK(s.size() == 1 && s[0].r.x > h && s[0].r.y >= 0 && s[0].r.x + s[0].r.w < b.x && is(s[0], "-1000", true) && !at_the_edge(drawing(s[0].id, s[0].r), s[0].r));
+        }
+    }
+    field<uint8_t>(tomb::IFACE_FLAGS) = 1;
+    g_h = 1080;
+    TrmlRect r;
+    Sleep(300);
+    CHECK(!placed(s[0].id, r));
+    CHECK(seen().size() == 1);
+    g_rows.at("lara_damage").value = 0;
+    CHECK(seen().empty());
+    hers = 500;
+    idle();
+    idle();
+    g_rows.at("lara_damage").value = 1;
+    CHECK((s = seen()).size() == 1 && is(s[0], "-1000", true));   // (only the one of before)
+}
+
 // ---- the health of the one she aims at ----
 
 static void on_the_target() {
@@ -1183,26 +1388,32 @@ static void the_key_of_the_bars() {
         for (const auto& [id, v] : g_views) n += id.rfind("hit_", 0) == 0 && placed(id, r);
         return n;
     };
+    const auto of_lara = [] {
+        TrmlRect r;
+        int n = 0;
+        for (const auto& [id, v] : g_views) n += id.rfind("lara_", 0) == 0 && placed(id, r);
+        return n;
+    };
     TrmlRect r;
     mem<uint8_t*>(G->world.lara_info + tomb::INFO_TARGET) = item(1);
     tick();
-    const auto hit = [&] { points(1) = static_cast<int16_t>(points(1) - 3); tick(); picture(1); picture(1); };
+    const auto hit = [&] { points(1) = static_cast<int16_t>(points(1) - 3); points(0) -= 20; tick(); picture(1); picture(1); };
     hit();
-    CHECK(placed("bar_0", r) && placed("target", r) && numbers() == 1);
+    CHECK(placed("bar_0", r) && placed("target", r) && numbers() == 1 && of_lara() == 1);
     const auto bar = drawing("target", r);
     press("bars_key");
-    CHECK(g_rows.at("bars_on").value == 0 && !placed("bar_0", r) && !placed("target", r) && numbers() == 0);
+    CHECK(g_rows.at("bars_on").value == 0 && !placed("bar_0", r) && !placed("target", r) && numbers() == 0 && of_lara() == 0);
     hit();                                           // (while it is hidden: it is not told later)
-    CHECK(!placed("bar_0", r) && !placed("target", r) && numbers() == 0);
-    for (const char* id : {"bar_values", "target_bar", "damage"}) CHECK(g_rows.at(id).value == 1);
-    Sleep(1300);
+    CHECK(!placed("bar_0", r) && !placed("target", r) && numbers() == 0 && of_lara() == 0);
+    for (const char* id : {"bar_values", "target_bar", "damage", "lara_damage"}) CHECK(g_rows.at(id).value == 1);
+    Sleep(1900);
     press("bars_key");
     picture(1);
     picture(1);
-    CHECK(placed("bar_0", r) && placed("target", r) && numbers() == 0);
+    CHECK(placed("bar_0", r) && placed("target", r) && numbers() == 0 && of_lara() == 0);
     CHECK(drawing("target", r) != bar);              // (it has lost some of its health)
     hit();
-    CHECK(numbers() == 1);
+    CHECK(numbers() == 1 && of_lara() == 1);
     mem<uint8_t*>(G->world.lara_info + tomb::INFO_TARGET) = nullptr;
     mem<uint8_t*>(G->world.lara_item) = nullptr;
 }
@@ -1859,7 +2070,8 @@ static void out_of_the_way() {
     mem<uint8_t*>(G->world.lara_item) = nullptr;
 }
 
-static void on_the_game(const wchar_t* file, bool screen) {
+static void on_the_game(const wchar_t* file, const std::wstring& part) {
+    const bool screen = part == L"screen";
     P = &PLACES[g_number - 1];
     G = &tomb::game(uint32_t(1) << (g_number - 1));
     CHECK(CopyFileW(file, L"game.dll", TRUE) && CreateDirectoryW(L"mods", nullptr) && CreateDirectoryW(L"mods\\levels", nullptr));
@@ -1911,10 +2123,11 @@ static void on_the_game(const wchar_t* file, bool screen) {
     show_all(0);
     CHECK(g_page == "clock_moves [Clock] clock_on info_at clock_key clock pb times [Level information] level_on level_at level_key secrets kills items " +
                     std::string(g_number == 3 ? "crystals " : "") + "[Technical data] tech_on tech_at tech_key speed speed_up position angle room animation fps "
-                    "[Bars and enemies] bars_on bars_key bar_values target_bar damage");
+                    "[Bars and enemies] bars_on bars_key bar_values target_bar damage lara_damage");
     CHECK(g_rows.at("times").row.kind == TRML_PAGE);   // the best times are on a page of their own, and nothing else is
     for (const auto& [id, r] : g_rows) CHECK(!!(r.row.flags & TRML_ON_PAGE) == (id.rfind("time_", 0) == 0));
-    CHECK(g_tick && g_rows.at("bar_values").value == 1 && g_rows.at("damage").value == 1 && g_rows.at("target_bar").value == 1 && g_views.size() == SECTIONS + bars::ALL + 1 + 12);
+    CHECK(g_tick && g_rows.at("bar_values").value == 1 && g_rows.at("damage").value == 1 && g_rows.at("target_bar").value == 1 && g_rows.at("lara_damage").value == 1 &&
+          g_views.size() == SECTIONS + bars::ALL + 1 + 12 + 4);
     if (screen) {
         technical_data();
         on_the_sections();
@@ -1922,6 +2135,8 @@ static void on_the_game(const wchar_t* file, bool screen) {
         on_the_counters();
         show(LEVEL, 0);
         on_the_screen();                             // (the last one: it ends with another mod where the bars are drawn)
+    } else if (part == L"lara") {
+        on_lara();
     } else {
         the_games_look(theirs);
         best_times();
@@ -1952,7 +2167,7 @@ int wmain(int argc, wchar_t** argv) {
     if (argc >= 4) {
         g_number = argv[1][0] - L'0';
         g_letters = argv[3] + std::wstring(L"\\");
-        on_the_game(argv[2], argc > 4);
+        on_the_game(argv[2], argc > 4 ? argv[4] : L"");
     }
     const int code = finish();
     fflush(stdout);

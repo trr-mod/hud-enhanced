@@ -2,9 +2,9 @@
 
 Più informazioni sullo schermo mentre giochi, ognuna da accendere e spegnere: il cronometro del livello con il tuo tempo migliore, i segreti,
 le uccisioni, gli oggetti e i cristalli raccolti, i dati tecnici (velocità, posizione, animazione, FPS...), i numeri sulle barre, la salute del nemico a cui
-Lara mira e i danni sopra i nemici. È una mod per TR Mod Loader e **Tomb Raider I-III Remastered**.
+Lara mira, i danni sopra i nemici e quelli subiti da Lara. È una mod per TR Mod Loader e **Tomb Raider I-III Remastered**.
 
-Versione 0.8.
+Versione 0.9.
 
 ## Giochi
 
@@ -65,6 +65,7 @@ Con F11, alla pagina "HUD Enchanted", dalla schermata del titolo o mentre giochi
 | Numeri sulle barre | su ogni barra, il valore attuale e quello massimo |
 | Barra della salute sul bersaglio | una piccola barra sopra il nemico a cui Lara mira |
 | Numeri dei danni | i punti vita che un nemico perde salgono sopra di lui |
+| Danni subiti da Lara | accanto alla sua barra della salute, quanta ne ha persa, in rosso, o recuperata, in verde |
 
 Le sezioni nello stesso posto stanno una sotto l'altra, nell'ordine del menu: cronometro, livello, dati
 tecnici. Dentro una sezione ogni informazione si può vedere anche da sola, e una sezione con tutto spento non occupa posto. Chi aggiorna ritrova le
@@ -138,7 +139,7 @@ delle munizioni. Quelle nello stesso posto si muovono insieme. La posizione può
 Nel III con la grafica classica le munizioni sono in basso a destra: se lì ci sono tante righe da arrivarci, la posizione fissa è a sinistra delle
 munizioni e quella dinamica sale sopra di loro quando compaiono.
 
-I numeri sulle barre, la barra sul bersaglio e i danni non dipendono da questa scelta: seguono le barre e i nemici.
+I numeri sulle barre, la barra sul bersaglio e i danni, anche quelli subiti da Lara, non dipendono da questa scelta: seguono le barre e i nemici.
 
 ### Numeri sulle barre
 
@@ -174,6 +175,19 @@ e svanisce in circa un secondo. Quello del colpo che uccide è più grande e ros
 - Si vede solo per il nemico a cui Lara mira e per quelli che lei o l'inquadratura hanno davanti, non per chi combatte dietro un muro.
 - Chi per il gioco non perde davvero punti vita non ha numeri: nel I il doppio di Lara, nel III Sophia e, finché non si trasforma, Tony.
 
+### Danni subiti da Lara
+
+A sinistra della barra della salute di Lara compare di quanto è cambiata: in rosso, con il `-`, quella che ha perso; in verde, con il `+`, quella che ha
+recuperato con un medikit, un cristallo del III o in qualsiasi altro modo. Il numero svanisce in meno di due secondi.
+
+- Un nuovo numero prende il posto accanto alla barra e quelli di prima scendono; se ne vedono al massimo quattro.
+- Ciò che la ferisce un po' alla volta, come il fuoco, l'acqua quando finisce l'aria o una raffica, è un numero solo che cresce finché dura.
+- Il numero è quanto è scesa o salita la barra. Un medikit usato con 700 punti su 1000 è quindi `+300`, e il colpo che la uccide è quanto le restava: è più grande.
+- Un salvataggio caricato o un altro livello non sono né danni né cure. Con God Mode della mod dei trucchi non c'è nessun numero, perché la salute non scende.
+
+Come gli altri numeri non si vedono se un'altra mod occupa il punto in cui il gioco disegna le barre. Su uno schermo 4:3 possono toccare i dati
+tecnici, se sono in alto al centro.
+
 ### Tempi migliori
 
 Un tempo conta quando il gioco considera completato il livello, anche con il cronometro o il PB nascosti. Se dopo il livello c'è un filmato, è alla
@@ -203,7 +217,7 @@ Il compilatore è quello di `tr-mod-loader`, se quella repository è nella carte
 viene scaricato in `.toolchain\` (circa 180 MB, 700 su disco). Non installa nulla: per toglierlo basta cancellare la cartella.
 
 Le prove usano il codice di una copia dei tre giochi che non vengono avviati (il gioco vero e proprio è simulato): finiscono ogni livello e, in
-un piccolo livello fatto apposta, controllano i numeri sulle barre, la barra sul bersaglio, i danni, i contatori, i dati tecnici e le sezioni in ogni
+un piccolo livello fatto apposta, controllano i numeri sulle barre, la barra sul bersaglio, i danni dei nemici e di Lara, i contatori, i dati tecnici e le sezioni in ogni
 posto dello schermo, con le due grafiche e in tutte le lingue; la barra dei nemici è confrontata con quella che disegna il codice del gioco. Poi caricano la mod nel loader compilato, da sola e insieme alle altre mod che trovano compilate nelle cartelle accanto. Servono il gioco (la sua cartella viene solo letta) e `tr-mod-loader` compilato;
 se manca qualcosa viene saltato. In `build\run-...` restano le immagini di quello che la mod disegna.
 
@@ -214,7 +228,7 @@ compilata con un SDK più nuovo del loader installato non parte, e il menu lo di
 
 Un dato in più in una sezione è una riga nel suo file (`clock.cpp`, `counters.cpp`, `technical.cpp`): la voce nel menu e il testo. Una sezione in più è
 un file come quelli, con `panel::section` e il suo nome in `sections.h`: del posto, delle barre e del disegno si occupa `panel.cpp`, dell'interruttore
-e del tasto `sections.cpp`. Il resto (`damage.cpp`, `target.cpp`...) aggiunge
+e del tasto `sections.cpp`. Il resto (`damage.cpp`, `health.cpp`, `target.cpp`...) aggiunge
 le sue voci e la sua vista; `hud.cpp` chiama tutti. Si scrive con `text.h`, che prende le lettere del gioco da `font.h` (e quelle nuove, compresse, da `bc7.h`);
 la barra dei nemici è in `enemy_bar.h`. Dove il gioco disegna barre e munizioni lo dice `bars.h`, dove cade sullo schermo un punto
 del livello `scene.h`, chi e che cosa c'è nel livello `items.h`, quando un livello è finito `finish.h`, che cosa era stato scelto nelle versioni

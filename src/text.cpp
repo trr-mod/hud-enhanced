@@ -50,7 +50,7 @@ void colour(std::vector<uint32_t>& pix, font::Script script, Ink ink) {
         {0xF4F4FF, 0xFFF4D8, 115}, {0xFFD060, 0xE8FFE0, 130}, {0xFFC850, 0xFFFFFF, 106}};
     if (ink == VALUE || ink == HURT) return;
     const auto& in = COLOURS[tomb::now->index];
-    const uint32_t to = ink == KILLED ? 0xFF4A30 : ink == ON_BAR ? in.on_bar : in.done;
+    const uint32_t to = ink == KILLED ? 0xFF4A30 : ink == HEALED ? 0x58E850 : ink == ON_BAR ? in.on_bar : in.done;
     for (uint32_t& p : pix) {
         const uint32_t light = std::min(p >> 24, std::max({p & 0xFF, p >> 8 & 0xFF, p >> 16 & 0xFF}) * in.light / 100);
         uint32_t out = p & 0xFF000000;
@@ -144,7 +144,7 @@ bool of_windows(const std::wstring& s, int px, Ink ink, Run& r) {
     const bool known = GetGlyphOutlineW(g_dc, L'0', GGO_METRICS, &digit, 0, nullptr, &AS_IT_IS) != GDI_ERROR;
     r.middle = known ? r.margin + line.tmAscent - digit.gmptGlyphOrigin.y + static_cast<int>(digit.gmBlackBoxY) / 2 : r.h / 2;
     const TrmlTheme& t = trml::theme();
-    const uint32_t rgb[] = {t.bright, t.muted, t.hi, 0xFFFFFF, 0xFFE9B0, 0xFF5A3C};
+    const uint32_t rgb[] = {t.bright, t.muted, t.hi, 0xFFFFFF, 0xFFE9B0, 0xFF5A3C, 0x6CEB64};
     r.pix.resize(static_cast<size_t>(r.w) * r.h);
     for (int i = 0; i < r.h; ++i)
         for (int j = 0; j < r.w; ++j) {
@@ -224,9 +224,12 @@ void draw_text(const Picture& p, const char* utf8, int px, int x, int y, Align a
     put(p, r, x - r.margin, y - r.middle, shade);
 }
 
-void draw_outlined(const Picture& p, const char* utf8, int px, Ink ink) {
+void draw_outlined(const Picture& p, const char* utf8, int px, Ink ink, Align align) {
     Run r;
-    if (write(utf8, px, ink, r)) put(p, r, (p.w - r.w) / 2, p.h / 2 - r.middle, around(r, std::max(1, px / 14), 90));
+    if (!write(utf8, px, ink, r)) return;
+    const int edge = std::max(1, px / 14), room = p.w - r.wide;
+    const int x = align == ALIGN_CENTRE ? (p.w - r.w) / 2 : (align == ALIGN_LEFT ? 2 * edge + 1 : room - 2 * edge - 1) - r.margin;
+    put(p, r, x, p.h / 2 - r.middle, around(r, edge, 90));
 }
 
 void fade(const Picture& p, int step, int steps) {

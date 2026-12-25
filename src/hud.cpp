@@ -1,14 +1,15 @@
 // HUD Enchanted: more to see on the screen while one plays, each thing with its own switch in the loader's menu, and each section of them
 // with one more and a key (sections.cpp). What there is:
 // at the edge of the screen (panel.cpp) the clock and the best time (clock.cpp), the level's counters (counters.cpp) and the technical data
-// (technical.cpp); the numbers on the bars (values.cpp), what enemies lose when they are hurt (damage.cpp), the health of the one Lara aims
-// at (target.cpp).
+// (technical.cpp); the numbers on the bars (values.cpp), what enemies lose when they are hurt (damage.cpp) and what Lara does (health.cpp),
+// the health of the one she aims at (target.cpp).
 #include "../sdk/trml.hpp"
 #include "bars.h"
 #include "clock.h"
 #include "counters.h"
 #include "damage.h"
 #include "games.h"
+#include "health.h"
 #include "kept.h"
 #include "panel.h"
 #include "scene.h"
@@ -17,7 +18,7 @@
 #include "technical.h"
 #include "values.h"
 
-TRML_MOD("hud", "HUD Enchanted", "0.8", "TR Mod Loader", TRML_GAME_TR1 | TRML_GAME_TR2 | TRML_GAME_TR3)
+TRML_MOD("hud", "HUD Enchanted", "0.9", "TR Mod Loader", TRML_GAME_TR1 | TRML_GAME_TR2 | TRML_GAME_TR3)
 
 bool mod_init(trml::Mod& mod) {
     tomb::now = &tomb::game(trml::game());
@@ -37,9 +38,11 @@ bool mod_init(trml::Mod& mod) {
     values::init(mod);
     target::init(mod);
     damage::init(mod);
+    health::init(mod);
     kept::take();
     mod.on_tick([](int phase) {
         damage::tick(phase);
+        health::tick(phase);
         counters::tick(phase);
         technical::tick(phase);
     });

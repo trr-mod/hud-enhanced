@@ -41,7 +41,8 @@ foreach ($n in $supported.Keys | Sort-Object) {
     if ($dll) { Copy-Item $dll "$scratch\original$n.dll" }
     if ($dll) {
         $letters = "`"$Game\$n\TEX`""   # (only read, where they are)
-        $runs += @(, @("hud-$n-real", 'hud', @("$n", "..\original$n.dll", $letters))) + @(, @("hud-$n-screen", 'hud', @("$n", "..\original$n.dll", $letters, 'screen')))
+        $runs += , @("hud-$n-real", 'hud', @("$n", "..\original$n.dll", $letters))
+        foreach ($part in 'screen', 'lara') { $runs += , @("hud-$n-$part", 'hud', @("$n", "..\original$n.dll", $letters, $part)) }
     }
     else { Skip "the mod on the game's own code, Tomb Raider $n (no supported tomb$n.dll in $Game\$n)" }
     if ($dll -and (Test-Path "$Loader\$n\trml.dll")) {
