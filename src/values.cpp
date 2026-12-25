@@ -8,6 +8,7 @@
 
 #include "bars.h"
 #include "damage.h"
+#include "sections.h"
 
 namespace {
 
@@ -20,7 +21,7 @@ void set(int bar, int left, int most) {
 }
 
 template <int BAR> bool value_place(int w, int h, TrmlRect& r) {
-    if (!on || !bars::shown(BAR) || !(g_values[BAR] >> 16)) return false;
+    if (!values::wanted() || !bars::shown(BAR) || !(g_values[BAR] >> 16)) return false;
     r = bars::place(BAR, w, h);
     return true;
 }
@@ -46,7 +47,7 @@ void values::init(trml::Mod& mod) {
     add(mod, std::make_integer_sequence<int, bars::ALL>());
 }
 
-bool values::wanted() { return bool(on); }
+bool values::wanted() { return on && sections::shown(sections::BARS); }
 
 void values::write(const Picture& bar, int left, int most) {
     draw_outlined(bar, (std::to_string(left) + " / " + std::to_string(most)).c_str(), bar.h * 72 / 100, 0xFFFFFF);
@@ -55,7 +56,7 @@ void values::write(const Picture& bar, int left, int most) {
 void values::take() {
     const tomb::World& w = tomb::now->world;
     uint8_t* const lara = tomb::at<uint8_t*>(w.lara_item);
-    if (!on || !lara) return;
+    if (!wanted() || !lara) return;
     const auto info = [&](uint32_t offset) { return tomb::at<const int16_t>(w.lara_info + offset); };
     set(tomb::HEALTH, tomb::field<int16_t>(lara, tomb::ITEM_HITPOINTS), tomb::call<uint16_t()>(w.most_health));
     set(tomb::AIR, info(tomb::INFO_AIR), tomb::call<uint8_t(int)>(w.modifier, 4) ? tomb::LONG_AIR : tomb::MOST_AIR);

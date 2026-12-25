@@ -23,13 +23,17 @@ constexpr int MOST_AIR = 0x708, LONG_AIR = 0xA8C, MOST_SPRINT = 120, MOST_WARMTH
 // ITEM
 constexpr uint32_t ITEM_STRIDE    = 0xE50;
 constexpr uint32_t ITEM_OBJECT    = 0x10;         // int16
+constexpr uint32_t ITEM_ANIM      = 0x18;         // int16: its animation
+constexpr uint32_t ITEM_FRAME     = 0x1A;         // int16: its frame, counted with those of all the animations before
 constexpr uint32_t ITEM_ROOM      = 0x1C;         // int16
 constexpr uint32_t ITEM_NEXT_ITEM = 0x1E;         // int16: the next one in the room
+constexpr uint32_t ITEM_SPEED     = 0x22;         // int16: along the ground, in a tick
 constexpr uint32_t ITEM_HITPOINTS = 0x26;         // int16: under 1 = dead, and GONE a little later
 constexpr uint32_t ITEM_PHASE     = 0x40;         // int16, Tony's (III): 2 = he can be hurt
 constexpr uint32_t ITEM_CREATURE  = 0x50;         // CREATURE* of an enemy that has been set off; null: not yet
 constexpr uint32_t ITEM_POS       = 0x58;         // int32 x, y, z; y grows downward
-constexpr uint32_t ITEM_POS_BEFORE = 0x6C;        // the same, a tick before
+constexpr uint32_t ITEM_TURN      = 0x66;         // uint16: which way it faces, 0x10000 all around
+constexpr uint32_t ITEM_POS_BEFORE = 0x6C;        // the same as ITEM_POS, a tick before
 constexpr uint32_t ITEM_FLAGS     = 0x1E4;        // uint16
 constexpr uint16_t ITEM_ACTIVE    = 0x01;         // it has been set off
 constexpr uint16_t ITEM_INVISIBLE = 0x06;         // these two bits
@@ -44,6 +48,9 @@ constexpr uint32_t OBJECT_FLAGS     = 0x56;       // uint16, bit 1: it is alive
 constexpr int16_t  TR1_DOUBLE = 6, TR2_DRAGON = 22, TR2_SKIDOO = 51 /* the armed one */, TR2_MONK = 53, TR2_MONK_2 = 54,
                    TR3_SOLDIER = 37 /* of the Crash Site */, TR3_FLAMES = 50 /* with a flamethrower */, TR3_SOPHIA = 57, TR3_PRISONER = 62, TR3_TONY = 73;
 constexpr int      TR3_METEORITE_CAVERN = 19;     // the level
+// ANIM
+constexpr uint32_t ANIM_STRIDE = 0x28;
+constexpr uint32_t ANIM_FIRST  = 0x14, ANIM_LAST = 0x16;    // int16: its frames
 // ROOM
 constexpr uint32_t ROOM_SIZE      = 0xA8;
 constexpr uint32_t ROOM_SECTORS   = 0x10;         // SECTOR*: ROOM_NX * ROOM_NZ of them
@@ -57,6 +64,7 @@ struct Boss { uint8_t* item; int32_t ticks, percent, before; };   // ticks: for 
 static_assert(sizeof(Boss) == 0x18);
 
 constexpr int TICKS = 30;                         // a second
+constexpr int BLOCK = 1024;                       // how long a square of the level is
 
 // A place in the game's code where the mod comes in, and the whole instructions that are there.
 struct Entry { uint32_t rva; uint8_t bytes[13], size; };   // rva 0: not in this game
@@ -91,6 +99,7 @@ struct World {
     uint32_t rooms;                               // ROOM*
     uint32_t items;                               // ITEM*
     uint32_t objects;                             // OBJECT_INFO[]
+    uint32_t anims;                               // ANIM*, of all the kinds of items one after the other
     uint32_t bounds;                              // int16* (ITEM*): the box around it as it is posed: x from, to, y from, to, z from, to
     uint32_t sight;                               // int (Point* from, Point* to): 1 = nothing of the level is between; `to` is changed
 };
@@ -130,7 +139,7 @@ inline constexpr Game TR1 = {
     {{{0x70BA0, {0x48, 0x89, 0x5C, 0x24, 0x10}, 5}, {}, {17, 17}}, {{0x71305, {0x48, 0x89, 0x6C, 0x24, 0x18}, 5}, {0, 17}, {31, 0}}, {}, {},
      {{0x1B5C0, {0x48, 0x81, 0xEC, 0x88}, 7}, {}, {40, 40}}},
     {0x70810, {0x4C, 0x8B, 0xDC, 0x55, 0x48, 0x83, 0xEC, 0x60}, 8}, 56, 0,
-    {0x33EA90, 0x33E8E0, 0x5AE40, 0x76240, 0x12CF50, 0x127140, 0x2CB920, 0x314B48, 0x314304, 0x2CB8D8, 0x420C40, 0x420C30, 0x420D68, 0x420D78, 0x420DA0, 0x553E0, 0x59760},
+    {0x33EA90, 0x33E8E0, 0x5AE40, 0x76240, 0x12CF50, 0x127140, 0x2CB920, 0x314B48, 0x314304, 0x2CB8D8, 0x420C40, 0x420C30, 0x420D68, 0x420D78, 0x420DA0, 0x420D80, 0x553E0, 0x59760},
     {0x4F4BE4, 0x4F4BE6, 0x4F4BDC, 0xC7708, 0xC76F0, 0x420A60}};
 
 inline constexpr Game TR2 = {
@@ -139,7 +148,7 @@ inline constexpr Game TR2 = {
     {{{0xA1E00, {0x48, 0x89, 0x5C, 0x24, 0x10}, 5}, {}, {17, 17}}, {{0xA2565, {0x48, 0x89, 0x6C, 0x24, 0x18}, 5}, {0, 17}, {31, 0}}, {}, {},
      {{0x365F0, {0x48, 0x81, 0xEC, 0x88}, 7}, {}, {54, 40}}},
     {0xA1A70, {0x4C, 0x8B, 0xDC, 0x55, 0x48, 0x83, 0xEC, 0x60}, 8}, 56, 0,
-    {0x37CBB0, 0x37CA00, 0x8C340, 0xBC8F0, 0x16B2C0, 0x165720, 0x309A20, 0x352C68, 0x352424, 0x309A58, 0x434E20, 0x434D30, 0x45EEE0, 0x532700, 0x45EF00, 0x86900, 0x8ABB0},
+    {0x37CBB0, 0x37CA00, 0x8C340, 0xBC8F0, 0x16B2C0, 0x165720, 0x309A20, 0x352C68, 0x352424, 0x309A58, 0x434E20, 0x434D30, 0x45EEE0, 0x532700, 0x45EF00, 0x45EEE8, 0x86900, 0x8ABB0},
     {0x532D40, 0x532D42, 0x532D38, 0x13FEA8, 0xFAC88, 0x434B58}};
 
 inline constexpr Game TR3 = {
@@ -149,7 +158,7 @@ inline constexpr Game TR3 = {
      {{0xEFC50, {0x40, 0x55, 0x48, 0x81, 0xEC, 0xA0}, 9}, {}, {45, 31}}, {{0xEFF10, {0x40, 0x55, 0x48, 0x81, 0xEC, 0xA0}, 9}, {0, 31}, {59, 0}},
      {{0x49FE0, {0x48, 0x81, 0xEC, 0x88}, 7}, {}, {0, 54}}},   // (with the old graphics the ammo is at the bottom right: ammo_low)
     {0xEEA60, {0x4C, 0x8B, 0xDC, 0x55, 0x48, 0x83, 0xEC, 0x60}, 8}, 66, 204,
-    {0x3D6AD0, 0x3D6920, 0xF3FF0, 0x10D000, 0x1C4D70, 0x1BF3E0, 0x363960, 0x398B68, 0x398324, 0x363904, 0x496C80, 0x495E30, 0x496D00, 0x4C0D28, 0x4C0D40, 0xD0730, 0xD4BE0},
+    {0x3D6AD0, 0x3D6920, 0xF3FF0, 0x10D000, 0x1C4D70, 0x1BF3E0, 0x363960, 0x398B68, 0x398324, 0x363904, 0x496C80, 0x495E30, 0x496D00, 0x4C0D28, 0x4C0D40, 0x4C0D30, 0xD0730, 0xD4BE0},
     {0x594E3C, 0x594E3E, 0x594E34, 0x14ADE0, 0x14AE18, 0x495C58}};
 
 constexpr const Game& game(uint32_t bit) { return bit == TRML_GAME_TR3 ? TR3 : bit == TRML_GAME_TR2 ? TR2 : TR1; }
@@ -160,6 +169,10 @@ template <class T> T& at(uint32_t rva) { return *reinterpret_cast<T*>(base + rva
 template <class T> T& field(uint8_t* of, uint32_t offset) { return *reinterpret_cast<T*>(of + offset); }
 template <class F, class... A> auto call(uint32_t rva, A... a) { return reinterpret_cast<F*>(base + rva)(a...); }   // the game's thread only
 
+inline int level() {                              // the one being played; 0: at home, or none. Any thread
+    const uint8_t* const table = at<uint8_t* volatile>(now->iface);
+    return table ? *reinterpret_cast<const volatile int32_t*>(table + IFACE_LEVEL) : -1;
+}
 inline bool has_plus(int level) { return level < now->no_plus_first || level > now->no_plus_last; }
 inline bool is_plus(int level) { return at<volatile uint8_t>(now->plus) && has_plus(level); }   // of the one being played. Any thread
 

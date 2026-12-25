@@ -1,4 +1,4 @@
-// The time of the level on the screen, the best one under it, and the list of the best times in the menu.
+// The time of the level and the best one: their section on the screen, and the list of the best times in the menu.
 #pragma once
 #include "../sdk/trml.hpp"
 

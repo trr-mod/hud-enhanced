@@ -1,10 +1,10 @@
 # HUD Enchanted
 
 Più informazioni sullo schermo mentre giochi, ognuna da accendere e spegnere: il cronometro del livello con il tuo tempo migliore, i segreti,
-le uccisioni e gli oggetti raccolti, i numeri sulle barre, la salute del nemico a cui Lara mira e i danni sopra i nemici. È una mod per TR Mod
-Loader e **Tomb Raider I-III Remastered**.
+le uccisioni e gli oggetti raccolti, i dati tecnici (velocità, posizione, animazione, FPS...), i numeri sulle barre, la salute del nemico a cui
+Lara mira e i danni sopra i nemici. È una mod per TR Mod Loader e **Tomb Raider I-III Remastered**.
 
-Versione 0.5.
+Versione 0.6.
 
 ## Giochi
 
@@ -26,20 +26,38 @@ Serve prima **TR Mod Loader 0.14.1 o successivo** (repository `tr-mod-loader`). 
 3. avvia il gioco, premi F11, apri "Loader e mod" e accendi `hud.dll`;
 4. riavvia il gioco.
 
-La prima volta la mod riprende da Selezione livello i tempi migliori e le scelte sul cronometro. I file di quella mod non vengono toccati.
+All'inizio tutte le sezioni della mod sono spente: si accendono dal menu, ognuna con "Mostra questa sezione".
+
+La prima volta la mod riprende da Selezione livello i tempi migliori e, se lì erano state cambiate, le scelte sul cronometro. I file di quella mod non
+vengono toccati.
 
 ## Usare
 
 Con F11, alla pagina "HUD Enchanted", dalla schermata del titolo o mentre giochi:
 
-| Informazioni | |
+| | |
 |---|---|
-| Posizione delle informazioni | fissa o dinamica, una sola scelta per tutte quelle qui sotto (vedi più avanti) |
-| Dove sullo schermo | in alto o in basso, a sinistra, al centro o a destra |
-| Cronometro | il tempo del livello |
-| Tempo migliore (PB) | il tuo tempo migliore nel livello |
-| Segreti, Uccisioni, Oggetti | una voce ciascuno: quanti ne hai trovati, su quanti ce ne sono nel livello |
+| Posizione delle informazioni | dinamica o fissa, una sola scelta per cronometro, livello e dati tecnici (vedi più avanti). All'inizio è dinamica |
+
+| In ogni sezione | |
+|---|---|
+| Mostra questa sezione | la accende o la nasconde tutta insieme, senza cambiare le scelte che contiene. All'inizio è spenta |
+| Dove sullo schermo | in alto o in basso, a sinistra, al centro o a destra. All'inizio i dati tecnici sono in alto a destra, le altre in alto a sinistra ("Barre e nemici" non ha questa voce) |
+| Tasto per mostrarla o nasconderla | come la prima voce, ma mentre giochi. All'inizio non c'è nessun tasto; può essere anche una combinazione, come Ctrl+H |
+
+| Cronometro | |
+|---|---|
+| Tempo del livello | il tempo del livello |
+| Tempo migliore (PB) | il tuo tempo migliore nel livello. All'inizio è spento |
 | Visualizza PB | apre l'elenco dei tempi migliori, uno per ogni livello, anche quelli bonus: prima quello in una nuova partita e, dopo un `+`, quello in Nuova partita +. Esc riporta alla pagina della mod |
+
+| Informazioni sul livello | |
+|---|---|
+| Segreti, Uccisioni, Oggetti | una voce ciascuno: quanti ne hai trovati, su quanti ce ne sono nel livello |
+
+| Dati tecnici | |
+|---|---|
+| Velocità, Velocità verticale, Posizione (X, Y, Z), Angolo, Stanza, Animazione, Frame al secondo (FPS) | una voce ciascuno; all'inizio le ultime due sono spente (vedi più avanti) |
 
 | Barre e nemici | |
 |---|---|
@@ -47,13 +65,18 @@ Con F11, alla pagina "HUD Enchanted", dalla schermata del titolo o mentre giochi
 | Barra della salute sul bersaglio | una piccola barra sopra il nemico a cui Lara mira |
 | Numeri dei danni | i punti vita che un nemico perde salgono sopra di lui |
 
-Le informazioni accese stanno una sotto l'altra, nell'ordine del menu; ognuna si può vedere anche da sola. Chi aggiorna dalla 0.4 ritrova le sue
-scelte; se il cronometro era nascosto, le informazioni partono tutte spente.
+Le sezioni nello stesso posto stanno una sotto l'altra, nell'ordine del menu: cronometro, livello, dati
+tecnici. Dentro una sezione ogni informazione si può vedere anche da sola, e una sezione con tutto spento non occupa posto. Chi aggiorna ritrova le
+scelte che aveva cambiato; quelle mai toccate seguono i valori iniziali, quindi una sezione che prima c'era sempre può essere da accendere.
+
+Il tasto di una sezione mostra o nasconde solo quello che lì è acceso: se è tutto spento non si vede niente. Quando una
+sezione è nascosta, quelle nello stesso posto ne prendono lo spazio. La scelta resta anche al prossimo avvio. Lo stesso tasto può servire per più
+sezioni: il menu avvisa che è già usato, ma funziona per tutte, e ognuna passa da visibile a nascosta o viceversa.
 
 ### Cronometro
 
-Mostra il tempo del livello, lo stesso che il gioco conta per le statistiche. Come le altre informazioni si vede in tutti i livelli, non nella
-casa di Lara.
+Mostra il tempo del livello, lo stesso che il gioco conta per le statistiche. Come le informazioni sul livello si vede in tutti i livelli, non
+nella casa di Lara; i dati tecnici ci sono anche lì.
 
 ### Segreti, uccisioni, oggetti
 
@@ -70,10 +93,27 @@ fatte da Lara con le armi, ma il gioco non dice quanti nemici ci sono. Il totale
   già quando li ferisce;
 - non conta Sophia nel III, che le armi non uccidono.
 
+### Dati tecnici
+
+Sono i valori che usa il gioco, letti 30 volte al secondo, cioè a ogni suo passo. Un blocco del livello è lungo 1024 unità.
+
+| Dato | Che cos'è |
+|---|---|
+| Velocità | di quante unità si è spostata Lara sul piano nell'ultimo passo: 47 quando corre, 0 se spinge contro un muro anche se l'animazione continua |
+| Velocità verticale | lo stesso in altezza: con il `+` sale, con il `-` scende |
+| X, Y, Z | dov'è Lara nel livello. Come nel gioco la Y diminuisce quando sale |
+| Angolo | la direzione in cui è girata, in gradi: 0 verso la Z che cresce, 90 verso la X che cresce |
+| Stanza | il numero della stanza del livello in cui si trova |
+| Animazione, Frame | il numero dell'animazione di Lara, e a quale dei suoi frame è arrivata: `5 / 22` è il quinto di 22 |
+| FPS | quante immagini ha disegnato il gioco in un secondo, contate ogni mezzo secondo |
+
+Quando Lara viene messa altrove (un salvataggio, un trucco) quel passo non conta come velocità. Gli FPS si contano nel punto in cui il gioco
+disegna le munizioni: se lo occupa un'altra mod la loro riga manca, e `loader.log` lo dice.
+
 ### Posizione delle informazioni
 
-Tutte le informazioni si muovono insieme e non coprono le barre del gioco (salute, aria, scatto, freddo, e in basso al centro quella dei
-nemici più forti) né il numero delle munizioni. La posizione può essere:
+Le tre sezioni non coprono le barre del gioco (salute, aria, scatto, freddo, e in basso al centro quella dei nemici più forti) né il numero
+delle munizioni. Quelle nello stesso posto si muovono insieme. La posizione può essere:
 
 - **fissa**: lascia sempre libero il posto delle barre e delle munizioni, anche quando non ci sono, e non si muove mai. In alto a
   destra è subito sotto le barre, a sinistra del numero delle munizioni;
@@ -81,7 +121,7 @@ nemici più forti) né il numero delle munizioni. La posizione può essere:
   al suo posto dopo poco più di mezzo secondo. Se un'altra mod occupa il punto in cui il gioco disegna le barre resta come quella fissa, e
   `loader.log` lo dice.
 
-Nel III con la grafica classica le munizioni sono in basso a destra: se lì ci sono tante informazioni da arrivarci, la posizione fissa è a sinistra delle
+Nel III con la grafica classica le munizioni sono in basso a destra: se lì ci sono tante righe da arrivarci, la posizione fissa è a sinistra delle
 munizioni e quella dinamica sale sopra di loro quando compaiono.
 
 I numeri sulle barre, la barra sul bersaglio e i danni non dipendono da questa scelta: seguono le barre e i nemici.
@@ -149,8 +189,8 @@ Il compilatore è quello di `tr-mod-loader`, se quella repository è nella carte
 viene scaricato in `.toolchain\` (circa 180 MB, 700 su disco). Non installa nulla: per toglierlo basta cancellare la cartella.
 
 Le prove usano il codice di una copia dei tre giochi che non vengono avviati (il gioco vero e proprio è simulato): finiscono ogni livello e, in
-un piccolo livello fatto apposta, controllano i numeri sulle barre, la barra sul bersaglio, i danni e i contatori. Poi caricano la mod nel loader compilato, da sola e insieme
-alle altre mod che trovano compilate nelle cartelle accanto. Servono il gioco (la sua cartella viene solo letta) e `tr-mod-loader` compilato;
+un piccolo livello fatto apposta, controllano i numeri sulle barre, la barra sul bersaglio, i danni, i contatori, i dati tecnici e le sezioni in ogni
+posto dello schermo. Poi caricano la mod nel loader compilato, da sola e insieme alle altre mod che trovano compilate nelle cartelle accanto. Servono il gioco (la sua cartella viene solo letta) e `tr-mod-loader` compilato;
 se manca qualcosa viene saltato. In `build\run-...` restano le immagini di quello che la mod disegna.
 
 `sdk\` è una copia di quella del loader. Per aggiornarla, con le due repository affiancate: `.\tools\update-sdk.ps1`. Una mod
@@ -158,9 +198,12 @@ compilata con un SDK più nuovo del loader installato non parte, e il menu lo di
 
 ### Aggiungere un'informazione
 
-Ognuna è un file in `src\` come `clock.cpp`: aggiunge le sue voci al menu e la sua vista, e `hud.cpp` la chiama. Dove il gioco disegna barre e
-munizioni lo dice `bars.h`, dove cade sullo schermo un punto del livello `scene.h`, chi e che cosa c'è nel livello `items.h`, quando un livello è
-finito `finish.h`; gli indirizzi nei tre giochi sono in `games.h`.
+Un dato in più in una sezione è una riga nel suo file (`clock.cpp`, `counters.cpp`, `technical.cpp`): la voce nel menu e il testo. Una sezione in più è
+un file come quelli, con `panel::section` e il suo nome in `sections.h`: del posto, delle barre e del disegno si occupa `panel.cpp`, dell'interruttore
+e del tasto `sections.cpp`. Il resto (`damage.cpp`, `target.cpp`...) aggiunge
+le sue voci e la sua vista; `hud.cpp` chiama tutti. Dove il gioco disegna barre e munizioni lo dice `bars.h`, dove cade sullo schermo un punto
+del livello `scene.h`, chi e che cosa c'è nel livello `items.h`, quando un livello è finito `finish.h`, che cosa era stato scelto nelle versioni
+precedenti `kept.h`; gli indirizzi nei tre giochi sono in `games.h`.
 
 ## Pubblicare una versione
 

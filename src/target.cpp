@@ -10,12 +10,14 @@
 #include "damage.h"
 #include "games.h"
 #include "scene.h"
+#include "sections.h"
 #include "text.h"
 #include "values.h"
 
 namespace {
 
 trml::Value on;
+bool wanted() { return on && sections::shown(sections::BARS); }
 
 constexpr ULONGLONG STAYS = 600, FADES = 300;     // ms: how long it is there when her guns have left the enemy, or it is dead; when it begins to fade
 constexpr int WIDTH = 48, HEIGHT = 6;             // in the game's lines; the rest of target::LINES is between it and the head
@@ -38,7 +40,7 @@ struct Shown {
 } g_shown;                                        // the views' thread: what is to be drawn, from place to draw
 
 bool place(int w, int h, TrmlRect& r) {
-    if (!on || !bars::alive()) return false;
+    if (!wanted() || !bars::alive()) return false;
     State s;
     {
         const std::lock_guard hold(g_lock);
@@ -100,7 +102,7 @@ void target::take() {
         const std::lock_guard hold(g_lock);
         g_state = {};
     };
-    if (!on || !tomb::at<uint8_t*>(w.lara_item) || !items) return nobody();
+    if (!wanted() || !tomb::at<uint8_t*>(w.lara_item) || !items) return nobody();
     if (items != level) nobody();
     level = items;
 
@@ -140,4 +142,4 @@ void target::take() {
     g_state = s;
 }
 
-bool target::above(const uint8_t* item) { return on && item && item == g_item; }
+bool target::above(const uint8_t* item) { return wanted() && item && item == g_item; }

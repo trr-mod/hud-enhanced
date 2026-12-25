@@ -72,7 +72,7 @@ void init(void (*picture)()) {
     for (int i = 0; i < tomb::BARS; ++i)
         if (const auto& b = tomb::now->bars[i]; hooks[i] && b.draw.rva) ok = ok && hook(b.draw, hooks[i], &g_bar[i]);
     g_known = ok;
-    if (!ok) trml::log("another mod is where the bars are drawn: they have no numbers, and the clock and the counters keep clear of where they can be, also as Dynamic");
+    if (!ok) trml::log("another mod is where the bars are drawn: they have no numbers, the information keeps clear of where they can be also as Dynamic, and the frames per second are not counted");
 }
 
 bool known() { return g_known; }

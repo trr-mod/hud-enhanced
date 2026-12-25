@@ -4,10 +4,13 @@
 #include <bit>
 #include <iterator>
 #include <mutex>
+#include <string>
 #include <vector>
 
 #include "games.h"
 #include "items.h"
+
+#include "panel.h"
 
 namespace {
 
@@ -93,14 +96,23 @@ int secrets_of(int level) {
     return tomb::now->index == 0 ? (&tomb::at<const int8_t>(of))[level] : tomb::now->index == 1 ? tomb::at<const uint16_t>(of) : (&tomb::at<const int16_t>(of))[level];
 }
 
+void show(panel::Lines& to) {
+    counters::Line l[counters::MOST];
+    const int level = tomb::level(), n = level < 1 ? 0 : counters::lines(level, l);
+    for (int i = 0; i < n; ++i)                   // (in another colour when there is no more to do)
+        to.push_back({panel::SMALL, l[i].have >= l[i].of ? trml::theme().hi : trml::theme().bright,
+                      {{trml::tr(l[i].name), std::to_string(l[i].have) + " / " + std::to_string(l[i].of)}}});
+}
+
 }  // namespace
 
-void counters::init(trml::Mod& mod, bool begins) {
+void counters::init(trml::Mod& mod) {
+    panel::section(mod, sections::LEVEL, "level", "level_at", panel::TOP_LEFT, 333, show);
     static constexpr const char* FOUND = "How many you have found, out of all there are in the level: the numbers of the game's statistics.";
-    on[0] = mod.toggle("secrets", "Secrets", begins, {.desc = FOUND});
-    on[1] = mod.toggle("kills", "Kills", begins,
+    on[0] = mod.toggle("secrets", "Secrets", true, {.desc = FOUND});
+    on[1] = mod.toggle("kills", "Kills", true,
                        {.desc = "How many enemies Lara has killed, out of all there are in the level. The game does not say how many: they are those killed and those still alive."});
-    on[2] = mod.toggle("items", "Items", begins, {.desc = FOUND});
+    on[2] = mod.toggle("items", "Items", true, {.desc = FOUND});
 }
 
 void counters::tick(int phase) {
@@ -108,7 +120,7 @@ void counters::tick(int phase) {
     const tomb::Counts& c = tomb::now->counts;
     const uint8_t* const lara = tomb::at<const uint8_t*>(tomb::now->world.lara_item);
     if (phase != TRML_TICK_POST || !lara || !items::all()) return;
-    const int level = *reinterpret_cast<const int32_t*>(tomb::at<const uint8_t*>(tomb::now->iface) + tomb::IFACE_LEVEL);
+    const int level = tomb::level();
     if (level < 1 || level > tomb::now->levels) return;
     if (level != known) read_triggers();
     known = level;

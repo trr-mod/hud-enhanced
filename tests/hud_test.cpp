@@ -21,7 +21,9 @@
 #include "../src/damage.h"
 #include "../src/games.h"
 #include "../src/names.h"
+#include "../src/panel.h"
 #include "../src/scene.h"
+#include "../src/technical.h"
 #include "../src/text.h"
 #include "check.h"
 #include "hook.h"
@@ -32,6 +34,8 @@ extern "C" int trml_mod_init(const TrmlHost*, TrmlMod*);
 
 struct Row { TrmlRow row; double value; std::string text; };
 static std::map<std::string, Row> g_rows;
+static std::string g_page;                           // the ids of the rows and the "[headings]" of the mod's page, as they come
+static int g_in_level = 1;
 static std::map<std::string, TrmlView> g_views;
 static uint8_t* g_base = nullptr;
 static int g_number = 1;
@@ -45,6 +49,7 @@ static const TrmlHost kHost = {
     [](TrmlMod*, const char*, const char*, int32_t) { return 1; },
     [](TrmlMod*, const TrmlRow* r) {
         if (r->id) g_rows[r->id] = {*r, r->value, r->unit ? r->unit : ""};
+        if (!(r->flags & TRML_ON_PAGE)) g_page += (g_page.empty() ? "" : " ") + (r->id ? std::string(r->id) : "[" + std::string(r->label) + "]");
         return 1;
     },
     [](TrmlMod*, const char* id) { return g_rows.at(id).value; },
@@ -52,7 +57,7 @@ static const TrmlHost kHost = {
     [](TrmlMod*, const char* id, const char* t) { g_rows.at(id).text = t; return 1; },
     [](TrmlMod*, const char*, int) { return 1; },
     [](TrmlMod*, TrmlTickFn fn, void*) { g_tick = fn; return 1; },
-    [] { return 1; },
+    [] { return g_in_level; },
     [] { return uint32_t(1) << (g_number - 1); },
     [] { return g_base; },
     [] { return g_language.c_str(); },
@@ -69,16 +74,16 @@ static const TrmlHost kHost = {
 
 // Only for this test: what plays a level, what comes after it (I: after a completed level; II, III: the runner of the scripts), the
 // scripts, how many levels they may ask for, the level being played, whether it is a challenge; what makes the camera's view out of where it
-// is (Pose), the animations; what is not run, with what it returns.
+// is (Pose); what is not run, with what it returns.
 struct Places {
-    uint32_t start_game, after, scripts, most, level, challenge, make_view, anims;
+    uint32_t start_game, after, scripts, most, level, challenge, make_view;
     int done, mask;                                  // start_game's answer after a level played to its end, with the level in the mask
     struct { uint32_t rva; int64_t returns; } skipped[8];
 };
 static constexpr Places PLACES[] = {
-    {0x17180, 0x17760, 0, 0, 0x105AB8, 0x4F4CA8, 0x74450, 0x420D80, 0x140, 0x3F, {{0x189E0, 0}, {0x55230, 0}, {0x9F870, 0}, {0x1A230, 0}, {0x73A60, 0}}},
-    {0x25580, 0x26D90, 0xFA970, 0x434438, 0x15F208, 0x532DCC, 0xA7C20, 0x45EEE8, 0x600, 0xFF, {{0x25AE0, -1}, {0x86750, 0}, {0xC8A20, 0}, {0x25E90, 0}, {0x8980, 0}, {0x25520, 0}}},
-    {0x3CE00, 0x3EC70, 0x14AAD0, 0x495498, 0x1B882C, 0x594F0C, 0xF6A50, 0x4C0D30, 0x600, 0xFF,
+    {0x17180, 0x17760, 0, 0, 0x105AB8, 0x4F4CA8, 0x74450, 0x140, 0x3F, {{0x189E0, 0}, {0x55230, 0}, {0x9F870, 0}, {0x1A230, 0}, {0x73A60, 0}}},
+    {0x25580, 0x26D90, 0xFA970, 0x434438, 0x15F208, 0x532DCC, 0xA7C20, 0x600, 0xFF, {{0x25AE0, -1}, {0x86750, 0}, {0xC8A20, 0}, {0x25E90, 0}, {0x8980, 0}, {0x25520, 0}}},
+    {0x3CE00, 0x3EC70, 0x14AAD0, 0x495498, 0x1B882C, 0x594F0C, 0xF6A50, 0x600, 0xFF,
      {{0x3D450, -1}, {0xC5E90, 0}, {0xD0580, 0}, {0x121FE0, 0}, {0x3DB20, 0}, {0xAEEE0, 0}, {0x3CDA0, 0}, {0xA3BF0, 0}}}};
 static constexpr uint32_t COMPLETED = 0xAA8;         // of the exe's table: uint32[3], a game each: bit n = level n + 1 was completed
 static const Places* P;
@@ -117,9 +122,20 @@ static void play(int level, int plus, int time, int left = 0, int type = 1) {
 static uint32_t& done() { return field<uint32_t>(COMPLETED + 4 * static_cast<uint32_t>(g_number - 1)); }
 static const std::string& listed(int level) { return g_rows.at("time_" + std::to_string(level)).text; }
 
-// The rows of the menu: where the information is (1: top left ... 6: bottom right, as they are listed), the three counters.
-static void put_at(int n) { g_rows.at("info_at").value = n - 1; }
-static void count_it(bool on) { for (const char* id : {"secrets", "kills", "items"}) g_rows.at(id).value = on; }
+// The sections at the edge of the screen, from top to bottom: their views, their rows for where they are, those for what is in them.
+enum { CLOCK, LEVEL, TECHNICAL, SECTIONS };
+static constexpr const char *VIEWS[] = {"clock", "level", "technical"}, *WHERE[] = {"info_at", "level_at", "tech_at"};
+static const std::vector<const char*> PARTS[] = {{"clock", "pb"}, {"secrets", "kills", "items"}, {"speed", "speed_up", "position", "angle", "room", "animation", "fps"}};
+static void put(int section, int at) { g_rows.at(WHERE[section]).value = at - 1; }   // 1: top left ... 6: bottom right, as they are listed
+static void put_at(int at) { for (int s = 0; s < SECTIONS; ++s) put(s, at); }
+static void show(int section, unsigned mix) { for (size_t i = 0; i < PARTS[section].size(); ++i) g_rows.at(PARTS[section][i]).value = mix >> i & 1; }
+static void show_all(bool on) { for (int s = 0; s < SECTIONS; ++s) show(s, on ? ~0u : 0); }
+
+static void press(const char* key) {                 // the key of that row, as the loader does it
+    const TrmlRow& r = g_rows.at(key).row;
+    CHECK(r.kind == TRML_KEY && r.on_press);
+    r.on_press(r.user, key);
+}
 
 static std::string file_text(const char* file) {
     std::ifstream f(file, std::ios::binary);
@@ -233,6 +249,9 @@ static void best_times() {
     best::open(folder, old, tomb::TR3_LEVELS, G->levels);
 }
 
+struct Pose { int32_t x, y, z; int16_t up, turn, roll; };
+static void level();
+
 // ---- the clock ----
 
 static void on_the_screen() {
@@ -281,10 +300,12 @@ static void on_the_screen() {
         f.fresh = 0;
         CHECK(clock.draw(clock.user, &f) == 0);
         const auto normal = pix;                     // the best time is that of what is being played
+        const auto again = [&] { return clock.place(clock.user, 1920, 1080, &r) == 1 && clock.draw(clock.user, &f) == 1; };
+        CHECK(!again());
         mem<uint8_t>(G->plus) = 1;
-        CHECK(clock.draw(clock.user, &f) == 1 && pix != normal);
+        CHECK(again() && pix != normal);
         mem<uint8_t>(G->plus) = 0;
-        CHECK(clock.draw(clock.user, &f) == 1 && pix == normal);
+        CHECK(again() && pix == normal);
         if (at > 3) continue;
         BITMAPFILEHEADER h = {0x4D42, static_cast<DWORD>(54 + pix.size() * 4), 0, 0, 54};   // (to look at)
         BITMAPINFOHEADER i = {40, r.w, -r.h, 1, 32, 0, 0, 0, 0, 0, 0};
@@ -317,7 +338,7 @@ static void on_the_screen() {
         CHECK(lit > 500 && std::equal(alone.begin(), alone.begin() + static_cast<ptrdiff_t>(row * (static_cast<size_t>(r.h) * 9 / 10)), with.begin()));
         for (size_t i = 0; i < row; ++i) CHECK(!(alone[i] >> 24) && !(alone[last + i] >> 24));
         mem<uint8_t>(G->plus) = 1;
-        CHECK(drawing(r) == alone);
+        CHECK(clock.place(clock.user, 1920, 1080, &r) == 1 && drawing(r) == alone);
         mem<uint8_t>(G->plus) = 0;
         g_rows.at("pb").value = 1;
     }
@@ -392,11 +413,16 @@ static void on_the_screen() {
     picture(1);
     picture(1);
     CHECK(bars::alive() && !bars::shown(tomb::HEALTH));
+    show(TECHNICAL, ~0u);                            // (nor is it known when there is a picture)
+    level();
+    g_tick(nullptr, TRML_TICK_POST);
+    panel::Lines l;
+    technical::lines(l);
+    CHECK(l.size() == PARTS[TECHNICAL].size() - 1 && l.back().parts.size() == 2);
 }
 
 // ---- a small level: one room of 12 by 12 squares, a wall across it but for its ends; Lara, and some enemies ----
 
-struct Pose { int32_t x, y, z; int16_t up, turn, roll; };
 static constexpr int SIDE = 12, WALL = 6, KIND = 7, TALL = 600, ITEMS = 8;
 static uint8_t g_room[tomb::ROOM_SIZE], g_sectors[SIDE * SIDE * 12], g_items[ITEMS * tomb::ITEM_STRIDE], g_anim[0x28];
 static int16_t g_frame[64] = {-150, 150, -TALL, 0, -200, 200};
@@ -444,7 +470,7 @@ static void level() {
     *reinterpret_cast<const int16_t**>(g_anim) = g_frame;
     g_anim[8] = 1;
     g_anim[9] = g_number > 1 ? 20 : 0;
-    mem<uint8_t*>(P->anims) = g_anim;
+    mem<uint8_t*>(w.anims) = g_anim;
     for (const int k : {0, KIND, KIND + 1}) {
         *reinterpret_cast<int16_t*>(object(k)) = 5;
         object(k)[tomb::OBJECT_FLAGS] = k == KIND + 1 ? 1 : 3;     // (the last one is no enemy: a thing)
@@ -483,7 +509,7 @@ static std::vector<uint32_t> drawing(const std::string& view, const TrmlRect& r)
     return pix;
 }
 // To look at: all that is on the screen now, on a picture of its own, with the bars as the game has them, more or less.
-static void to_look_at(const char* file, bool clock = false) {
+static void to_look_at(const char* file, bool clock = false) {   // clock: also the sections at the edge
     const int w = g_h * 16 / 9;
     std::vector<uint32_t> all(static_cast<size_t>(w) * g_h);
     for (int y = 0; y < g_h; ++y)
@@ -501,7 +527,7 @@ static void to_look_at(const char* file, bool clock = false) {
         }
     for (const auto& [id, v] : g_views) {
         TrmlRect r;
-        if ((id == "clock" && !clock) || !placed(id, r)) continue;
+        if ((!clock && std::find(std::begin(VIEWS), std::end(VIEWS), id) != std::end(VIEWS)) || !placed(id, r)) continue;
         std::vector<uint32_t> pix(static_cast<size_t>(r.w) * r.h);
         const TrmlFrame f = {sizeof f, r.w, r.h, pix.data(), 1, GetTickCount64(), nullptr};
         v.draw(v.user, &f);
@@ -941,6 +967,405 @@ static void on_the_target() {
     aim = nullptr;
 }
 
+// ---- the key that hides the numbers on the bars, the bar on the target and the damage, all together ----
+
+static void the_key_of_the_bars() {
+    level();
+    mem<int32_t>(G->level_timer) += 9000;            // (nothing is known of the enemies of before)
+    const auto tick = [] { g_tick(nullptr, TRML_TICK_PRE); g_tick(nullptr, TRML_TICK_POST); ++mem<int32_t>(G->level_timer); };
+    const auto numbers = [] {                        // how many damage numbers there are
+        TrmlRect r;
+        int n = 0;
+        for (const auto& [id, v] : g_views) n += id.rfind("hit_", 0) == 0 && placed(id, r);
+        return n;
+    };
+    TrmlRect r;
+    mem<uint8_t*>(G->world.lara_info + tomb::INFO_TARGET) = item(1);
+    tick();
+    const auto hit = [&] { points(1) = static_cast<int16_t>(points(1) - 3); tick(); picture(1); picture(1); };
+    hit();
+    CHECK(placed("bar_0", r) && placed("target", r) && numbers() == 1);
+    const auto bar = drawing("target", r);
+    press("bars_key");
+    CHECK(g_rows.at("bars_on").value == 0 && !placed("bar_0", r) && !placed("target", r) && numbers() == 0);
+    hit();                                           // (while it is hidden: it is not told later)
+    CHECK(!placed("bar_0", r) && !placed("target", r) && numbers() == 0);
+    for (const char* id : {"bar_values", "target_bar", "damage"}) CHECK(g_rows.at(id).value == 1);
+    Sleep(1300);
+    press("bars_key");
+    picture(1);
+    picture(1);
+    CHECK(placed("bar_0", r) && placed("target", r) && numbers() == 0);
+    CHECK(drawing("target", r) != bar);              // (it has lost some of its health)
+    hit();
+    CHECK(numbers() == 1);
+    mem<uint8_t*>(G->world.lara_info + tomb::INFO_TARGET) = nullptr;
+    mem<uint8_t*>(G->world.lara_item) = nullptr;
+}
+
+// ---- the technical data ----
+
+static std::string technical_lines() {               // "Speed 47|X 1 Y 2 Z 3"
+    panel::Lines lines;
+    technical::lines(lines);
+    std::string all;
+    for (const panel::Line& l : lines) {
+        if (!all.empty()) all += "|";
+        for (size_t i = 0; i < l.parts.size(); ++i) all += (i ? " " : "") + l.parts[i].name + " " + l.parts[i].value;
+    }
+    return all;
+}
+
+static void technical_data() {
+    level();
+    static uint8_t anims[5 * tomb::ANIM_STRIDE];
+    mem<uint8_t*>(G->world.anims) = anims;
+    tomb::field<int16_t>(anims + 3 * tomb::ANIM_STRIDE, tomb::ANIM_FIRST) = 100;
+    tomb::field<int16_t>(anims + 3 * tomb::ANIM_STRIDE, tomb::ANIM_LAST) = 121;
+    int32_t& number = field<int32_t>(tomb::IFACE_LEVEL);
+    number = 2;
+    const auto only = [](const char* id) { for (const char* p : PARTS[TECHNICAL]) g_rows.at(p).value = !strcmp(p, id); };
+    const auto step = [] { g_tick(nullptr, TRML_TICK_PRE); g_tick(nullptr, TRML_TICK_POST); };
+    int32_t* const at = &tomb::field<int32_t>(item(0), tomb::ITEM_POS);
+    int16_t& own = tomb::field<int16_t>(item(0), tomb::ITEM_SPEED);
+    const auto move = [&](int x, int y, int z, int speed) {
+        own = static_cast<int16_t>(speed);
+        at[0] += x; at[1] += y; at[2] += z;
+        step();
+        return technical_lines();
+    };
+    // Nothing until a tick, and nothing that is not switched on.
+    show(TECHNICAL, ~0u);
+    CHECK(technical_lines().empty());
+    tomb::field<uint16_t>(item(0), tomb::ITEM_TURN) = 0x4000;
+    tomb::field<int16_t>(item(0), tomb::ITEM_ROOM) = 17;
+    tomb::field<int16_t>(item(0), tomb::ITEM_ANIM) = 3;
+    tomb::field<int16_t>(item(0), tomb::ITEM_FRAME) = 104;
+    step();
+    CHECK(technical_lines() == "Speed 0|Vertical speed 0|X 2560 Y 0 Z 5632|Angle 90.0\u00B0|Room 17|Animation 3 Frame 5 / 22|FPS -");
+    CHECK(move(40, -256, -6000, 0) == "Speed 0|Vertical speed 0|X 2600 Y -256 Z -368|Angle 90.0\u00B0|Room 17|Animation 3 Frame 5 / 22|FPS -");
+    show(TECHNICAL, 0);
+    TrmlRect r;
+    CHECK(technical_lines().empty() && !placed("technical", r));
+    // Each by itself. The speed is the way she has gone: the game's own when it is only rounded, what she does against a wall or in the water when not.
+    only("speed");
+    CHECK(move(0, 0, 47, 47) == "Speed 47" && move(33, 5, 33, 47) == "Speed 47" && move(-32, 0, -33, 47) == "Speed 47" && move(30, 0, -40, 0) == "Speed 50");
+    CHECK(move(0, 0, 0, 47) == "Speed 0" && move(-10, 0, 0, -10) == "Speed 10" && move(0, 90, 0, 0) == "Speed 0");
+    CHECK(move(3000, 0, 0, 47) == "Speed 0" && move(0, 0, 47, 47) == "Speed 47");   // (put elsewhere)
+    only("speed_up");
+    CHECK(move(0, -30, 47, 47) == "Vertical speed +30" && move(0, 128, 0, 0) == "Vertical speed -128" && move(9, 0, 0, 9) == "Vertical speed 0");
+    CHECK(move(0, 5000, 0, 0) == "Vertical speed 0");
+    mem<uint8_t*>(G->world.lara_item) = item(1);     // (another one is Lara now: she has not gone there)
+    step();
+    CHECK(technical_lines() == "Vertical speed 0");
+    mem<uint8_t*>(G->world.lara_item) = item(0);
+    only("position");
+    at[0] = 102400, at[1] = -25600, at[2] = 7;
+    CHECK(move(0, 0, 0, 0) == "X 102400 Y -25600 Z 7");
+    only("angle");
+    for (const auto& [turn, is] : {std::pair{0, "0.0"}, {0x8000, "180.0"}, {0xC000, "270.0"}, {0x2000, "45.0"}, {0xFFFF, "0.0"}, {0xFFE0, "359.8"}, {0x0123, "1.6"}}) {
+        tomb::field<uint16_t>(item(0), tomb::ITEM_TURN) = static_cast<uint16_t>(turn);
+        CHECK(move(0, 0, 0, 0) == std::string("Angle ") + is + "\u00B0");
+    }
+    only("room");
+    CHECK(technical_lines() == "Room 17");
+    only("animation");
+    tomb::field<int16_t>(item(0), tomb::ITEM_FRAME) = 121;
+    CHECK(move(0, 0, 0, 0) == "Animation 3 Frame 22 / 22");
+    mem<uint8_t*>(G->world.anims) = nullptr;
+    CHECK(move(0, 0, 0, 0) == "Animation 3 Frame 0 / 0");
+    mem<uint8_t*>(G->world.anims) = anims;
+    // The pictures in a second, counted for half of one; what is before a stop of the game is not in them.
+    only("fps");
+    CHECK(technical_lines() == "FPS -");
+    const auto draw_for = [](int ms, int each) {     // how many a second they were
+        LARGE_INTEGER from, now, second;
+        QueryPerformanceFrequency(&second);
+        QueryPerformanceCounter(&from);
+        int n = 0;
+        do {
+            picture(1);
+            ++n;
+            Sleep(static_cast<DWORD>(each));
+            QueryPerformanceCounter(&now);
+        } while ((now.QuadPart - from.QuadPart) * 1000 < ms * second.QuadPart);
+        return static_cast<double>(n) * static_cast<double>(second.QuadPart) / static_cast<double>(now.QuadPart - from.QuadPart);
+    };
+    const auto fps = [] { const std::string s = technical_lines(); return s.rfind("FPS ", 0) == 0 && s != "FPS -" ? std::stoi(s.substr(4)) : -1; };
+    const double quick = draw_for(620, 5);
+    CHECK(fps() > quick * 0.8 && fps() < quick * 1.25);
+    const int was = fps();
+    Sleep(600);
+    picture(1);
+    CHECK(fps() == was);
+    const double slow = draw_for(620, 40);
+    CHECK(fps() > slow * 0.8 && fps() < slow * 1.25 && fps() < was);
+    // At home it is there too, unlike the clock and the counters; not of a level that is over, nor without Lara.
+    only("room");
+    show(CLOCK, 1);
+    CHECK(placed("clock", r) && placed("technical", r));
+    number = 0;
+    CHECK(technical_lines().empty());
+    step();
+    CHECK(technical_lines() == "Room 17" && placed("technical", r) && !placed("clock", r) && !placed("level", r));
+    number = 3;
+    CHECK(technical_lines().empty() && !placed("technical", r));
+    number = 2;
+    step();
+    CHECK(technical_lines() == "Room 17");
+    mem<uint8_t*>(G->world.lara_item) = nullptr;
+    step();
+    CHECK(technical_lines().empty());
+    show_all(0);
+}
+
+// ---- the sections at the edge of the screen: each where it has been put, those in the same place one below the other ----
+
+static void speak(const std::string& file) {         // the game is in this language (it.txt...); "": in English
+    g_said.clear();
+    g_language = file.empty() ? "en" : file.substr(0, 2);
+    std::ifstream in("..\\..\\..\\lang\\" + file, std::ios::binary);
+    for (std::string line; !file.empty() && std::getline(in, line);) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (const size_t cut = line.find(" = "); cut != std::string::npos) g_said[line.substr(0, cut)] = line.substr(cut + 3);
+    }
+    CHECK(file.empty() || (g_said.count("Kills") && g_said.count("Frame")));
+}
+static std::vector<std::string> languages() {
+    std::vector<std::string> all = {""};
+    WIN32_FIND_DATAA found;
+    const HANDLE files = FindFirstFileA("..\\..\\..\\lang\\*.txt", &found);
+    do all.push_back(found.cFileName); while (FindNextFileA(files, &found));
+    FindClose(files);
+    CHECK(all.size() == 20);
+    return all;
+}
+static bool at_the_edge(const std::vector<uint32_t>& pix, const TrmlRect& r) {   // is something cut, or nearly?
+    bool lit = false;
+    for (int y = 0; y < r.h; ++y)
+        for (int x = 0; x < r.w; ++x)
+            if (y == 0 || y == r.h - 1 || x == 0 || x == r.w - 1) lit |= pix[static_cast<size_t>(y) * r.w + x] >> 24 != 0;
+    return lit;
+}
+static bool meet(const TrmlRect& a, const TrmlRect& b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
+
+// A level with something to count, and Lara on her way, as far from the middle of it as she can be.
+static void to_show() {
+    level();
+    field<int32_t>(tomb::IFACE_LEVEL) = 2;
+    static uint16_t floor[] = {0, 0x8001};
+    mem<const uint16_t*>(G->counts.floor_data) = floor;
+    mem<uint16_t>(G->counts.secrets) = 0b101;
+    mem<uint8_t>(G->counts.pickups) = 4;
+    mem<uint32_t>(G->counts.kills) = 113;
+    mem<int32_t>(G->level_timer) = (1 * 3600 + 12 * 60 + 34) * 30 + 15;
+    static uint8_t anims[300 * tomb::ANIM_STRIDE];
+    mem<uint8_t*>(G->world.anims) = anims;
+    tomb::field<int16_t>(anims + 288 * tomb::ANIM_STRIDE, tomb::ANIM_LAST) = 167;
+    int32_t* const at = &tomb::field<int32_t>(item(0), tomb::ITEM_POS);
+    at[0] = 102400 - 100, at[1] = -25600 + 128, at[2] = 208896 - 75;
+    tomb::field<uint16_t>(item(0), tomb::ITEM_TURN) = 0xE000;
+    tomb::field<int16_t>(item(0), tomb::ITEM_ROOM) = 188;
+    tomb::field<int16_t>(item(0), tomb::ITEM_ANIM) = 288;
+    tomb::field<int16_t>(item(0), tomb::ITEM_FRAME) = 128;
+    g_tick(nullptr, TRML_TICK_POST);
+    at[0] += 100, at[1] -= 128, at[2] += 75;
+    g_tick(nullptr, TRML_TICK_POST);
+    CHECK(tomb::field<int16_t>(item(0), tomb::ITEM_NEXT_ITEM) == 1);
+}
+
+static void on_the_sections() {
+    to_show();
+    g_rows.at("clock_moves").value = 0;
+    field<uint8_t>(tomb::IFACE_FLAGS) = 1;
+    picture(0);
+    constexpr int FULL = 97, GAP = 7, EDGE = 32;     // 9% and 3% of 1080
+    TrmlRect r[SECTIONS];
+    const auto lit = [](const std::vector<uint32_t>& pix, uint32_t colour) { return std::count(pix.begin(), pix.end(), 0xFF000000u | colour); };
+
+    // In every language, all inside, on whatever side. (To look at: a few.)
+    show_all(1);
+    for (const std::string& file : languages()) {
+        speak(file);
+        for (const int at : {1, 5, 6}) {
+            put_at(at);
+            for (int s = 0; s < SECTIONS; ++s) {
+                CHECK(placed(VIEWS[s], r[s]));
+                const auto pix = drawing(VIEWS[s], r[s]);
+                CHECK(!at_the_edge(pix, r[s]));
+                CHECK((s == CLOCK || lit(pix, trml::theme().muted) > 100) && lit(pix, trml::theme().bright) > 100);
+            }
+        }
+        for (const auto& [name, at] : {std::pair{"", 3}, {"it.txt", 1}, {"de.txt", 6}, {"el.txt", 1}, {"ja.txt", 2}})
+            if (file == name) {
+                put_at(at);
+                to_look_at(("sections" + (file.empty() ? "" : "-" + file.substr(0, 2)) + ".bmp").c_str(), true);
+            }
+    }
+    speak("");
+    // Small and large windows.
+    for (const int h : {400, 720, 2160})
+        for (const int at : {1, 6}) {
+            g_h = h;
+            put_at(at);
+            for (int s = 0; s < SECTIONS; ++s) {
+                CHECK(placed(VIEWS[s], r[s]) && r[s].x > 0 && r[s].y > 0 && r[s].x + r[s].w < h * 16 / 9 && r[s].y + r[s].h < h);
+                CHECK(!at_the_edge(drawing(VIEWS[s], r[s]), r[s]));
+            }
+        }
+    g_h = 1080;
+
+    // Each line by itself, in any mix: only what is on, from the top without gaps, each as it is with the others, and never cut.
+    for (int s = 0; s < SECTIONS; ++s) {
+        const auto tall = [&](size_t part) { return s == CLOCK ? (part ? 38 : 62) : 28; };
+        const auto rows_of = [&](const std::vector<uint32_t>& all, int from, int to) {
+            return std::vector<uint32_t>(all.begin() + static_cast<ptrdiff_t>(from) * r[s].w, all.begin() + static_cast<ptrdiff_t>(to) * r[s].w);
+        };
+        show_all(0);
+        CHECK(!placed(VIEWS[s], r[s]));
+        std::vector<std::vector<uint32_t>> lone;
+        put_at(1);
+        for (unsigned i = 0; i < PARTS[s].size(); ++i) {
+            show(s, 1u << i);
+            CHECK(placed(VIEWS[s], r[s]));
+            lone.push_back(drawing(VIEWS[s], r[s]));
+            CHECK(std::count_if(lone[i].begin(), lone[i].end(), [](uint32_t p) { return p >> 24 != 0; }) > 100);
+        }
+        for (unsigned mix = 1; mix < 1u << PARTS[s].size(); ++mix) {
+            const int at = mix % 2 ? 1 : 6;
+            for (const int where : {at, 1}) {
+                put_at(where);
+                show(s, mix);
+                CHECK(placed(VIEWS[s], r[s]) && (where == 1 ? r[s].y > 0 && r[s].x == EDGE : r[s].y + r[s].h == 1080 - EDGE));
+                const auto all = drawing(VIEWS[s], r[s]);
+                CHECK(!at_the_edge(all, r[s]));
+                int from = 0;
+                for (unsigned i = 0; i < PARTS[s].size(); ++i) {
+                    if (!(mix >> i & 1)) continue;
+                    const int begins = FULL * from / 100, high = FULL * tall(i) / 100;
+                    if (where == 1) {                // (rounded, it can be a line higher or lower; its own middle, clear of what is beside it)
+                        bool same = false;
+                        for (const int by : {-1, 0, 1})
+                            if (begins + by >= 0 && begins + by + high <= r[s].h)
+                                same |= rows_of(all, begins + by + high / 4, begins + by + high * 3 / 4) == rows_of(lone[i], high / 4, high * 3 / 4);
+                        CHECK(same);
+                    }
+                    from += tall(i);
+                }
+                CHECK(r[s].h >= FULL * from / 100 && r[s].h <= FULL * from / 100 + 8);
+            }
+        }
+    }
+
+    // Wherever each is, and whichever there are: those in the same place are one below the other in their order, from the edge or down to it,
+    // and as large as alone; the others do not matter to them. None is over another.
+    show_all(1);
+    TrmlRect alone[SECTIONS][7];
+    for (int s = 0; s < SECTIONS; ++s)
+        for (int at = 1; at < 7; ++at) {
+            show_all(0);
+            show(s, ~0u);
+            put_at(at);
+            CHECK(placed(VIEWS[s], alone[s][at]));
+            CHECK((alone[s][at].y < 540) == (at < 4));
+        }
+    CHECK(alone[TECHNICAL][1].w > alone[CLOCK][1].w && alone[LEVEL][1].w == alone[CLOCK][1].w);
+    for (unsigned mix = 1; mix < 8; ++mix)
+        for (int all = 0; all < 216; ++all) {
+            const int at[SECTIONS] = {all % 6 + 1, all / 6 % 6 + 1, all / 36 + 1};
+            for (int s = 0; s < SECTIONS; ++s) {
+                put(s, at[s]);
+                show(s, mix >> s & 1 ? ~0u : 0);
+            }
+            bool there = true, right = true, over = false;
+            int tall[7] = {}, first[7] = {};
+            for (int s = 0; s < SECTIONS; ++s) {
+                there &= placed(VIEWS[s], r[s]) == (mix >> s & 1);
+                if (mix >> s & 1) tall[at[s]] += alone[s][at[s]].h + (tall[at[s]] ? GAP : 0);
+            }
+            for (int s = 0; s < SECTIONS; ++s) {
+                if (!(mix >> s & 1)) continue;
+                const TrmlRect& a = alone[s][at[s]];
+                int& y = first[at[s]];
+                if (!y) y = at[s] < 4 ? a.y : a.y + a.h - tall[at[s]];
+                right &= r[s].x == a.x && r[s].w == a.w && r[s].h == a.h && r[s].y == y;
+                y += a.h + GAP;
+                for (int t = 0; t < s; ++t) over |= (mix >> t & 1) && meet(r[s], r[t]);
+            }
+            CHECK(there);
+            CHECK(right);
+            CHECK(!over);
+        }
+    // One picture is as it is alone, also with the others above it; the clock runs without the others being drawn again.
+    show_all(1);
+    put_at(1);
+    for (int s = 0; s < SECTIONS; ++s) {
+        show_all(1);
+        CHECK(placed(VIEWS[s], r[s]));
+        const auto with = drawing(VIEWS[s], r[s]);
+        show_all(0);
+        show(s, ~0u);
+        CHECK(placed(VIEWS[s], r[s]) && drawing(VIEWS[s], r[s]) == with);
+    }
+    show_all(1);
+    std::vector<uint32_t> pix[SECTIONS];
+    const auto drawn = [&](int s, bool fresh) {
+        CHECK(placed(VIEWS[s], r[s]));
+        pix[s].resize(static_cast<size_t>(r[s].w) * r[s].h);
+        const TrmlFrame f = {sizeof f, r[s].w, r[s].h, pix[s].data(), fresh, GetTickCount64(), nullptr};
+        return g_views.at(VIEWS[s]).draw(g_views.at(VIEWS[s]).user, &f);
+    };
+    for (int s = 0; s < SECTIONS; ++s) CHECK(drawn(s, true) == 1);
+    mem<int32_t>(G->level_timer) += 30;
+    CHECK(drawn(CLOCK, false) == 1 && drawn(LEVEL, false) == 0 && drawn(TECHNICAL, false) == 0);
+    tomb::field<int32_t>(item(0), tomb::ITEM_POS) += 7;
+    g_tick(nullptr, TRML_TICK_POST);
+    CHECK(drawn(CLOCK, false) == 0 && drawn(LEVEL, false) == 0 && drawn(TECHNICAL, false) == 1);
+    // The key of a section hides all of it, and brings it back as it was; what is below it goes up, as if there were nothing in it. The row in
+    // the menu is the same as the key. Not where one does not play.
+    static constexpr const char *KEYS[] = {"clock_key", "level_key", "tech_key"}, *SHOWN[] = {"clock_on", "level_on", "tech_on"};
+    for (const int at : {1, 5, 6}) {
+        put_at(at);
+        const auto rects = [&](unsigned there) {
+            std::vector<int> all;
+            for (int s = 0; s < SECTIONS; ++s) {
+                CHECK(placed(VIEWS[s], r[s]) == (there >> s & 1));
+                if (there >> s & 1) all.insert(all.end(), {r[s].x, r[s].y, r[s].w, r[s].h});
+            }
+            return all;
+        };
+        const auto before = rects(7);
+        for (int s = 0; s < SECTIONS; ++s) {
+            show(s, 0);
+            const auto nothing = rects(7 & ~(1u << s));
+            show(s, ~0u);
+            press(KEYS[s]);
+            CHECK(rects(7 & ~(1u << s)) == nothing && g_rows.at(SHOWN[s]).value == 0);
+            for (const char* id : PARTS[s]) CHECK(g_rows.at(id).value == 1);
+            g_in_level = 0;
+            press(KEYS[s]);
+            CHECK(g_rows.at(SHOWN[s]).value == 0);
+            g_in_level = 1;
+            press(KEYS[s]);
+            CHECK(rects(7) == before && g_rows.at(SHOWN[s]).value == 1);
+            g_rows.at(SHOWN[s]).value = 0;
+            CHECK(rects(7 & ~(1u << s)) == nothing);
+            g_rows.at(SHOWN[s]).value = 1;
+        }
+        for (const char* key : KEYS) press(key);
+        CHECK(rects(0).empty());
+        for (const char* key : KEYS) press(key);
+        CHECK(rects(7) == before);
+    }
+    // (To look at: each in a place of its own, a few lines.)
+    put(CLOCK, 2);
+    put(LEVEL, 1);
+    put(TECHNICAL, 4);
+    show(TECHNICAL, 0b1000101);
+    to_look_at("sections-apart.bmp", true);
+    show_all(0);
+}
+
 // ---- the level's counters ----
 
 static void on_the_counters() {
@@ -960,8 +1385,10 @@ static void on_the_counters() {
     mem<uint16_t>(c.secrets) = 0b101;
     mem<uint8_t>(c.pickups) = 4;
     mem<uint32_t>(c.kills) = 3;
-    count_it(1);
+    show(LEVEL, ~0u);
+    number = 5;
     CHECK(counters::lines(number, l) == 0);          // (not counted yet)
+    number = 2;
     CHECK(count() == 3);
     static constexpr int SECRETS[] = {3, 3, 4}, ITEMS_THERE[] = {13, 30, 43};     // Vilcabamba, Venice, the Temple Ruins
     const int both = g_number == 1 ? 2 : 1;          // (in I everybody comes)
@@ -1053,204 +1480,136 @@ static void on_the_counters() {
     number = 2;
     CHECK(counters::lines(number, l) == 0 && count() == 3);
 
-    // Under the clock, wherever it is: that stays as it was; at the bottom it goes up to make room. In every language, all inside.
-    const TrmlView& clock = g_views.at("clock");
-    TrmlRect r, without;
-    g_rows.at("clock_moves").value = 0;
-    mem<int32_t>(G->level_timer) = (1 * 3600 + 12 * 60 + 34) * 30 + 15;
-    const auto edge = [&](const std::vector<uint32_t>& pix) {
-        bool lit = false;
-        for (int y = 0; y < r.h; ++y)
-            for (int x = 0; x < r.w; ++x)
-                if (y == 0 || y == r.h - 1 || x == 0 || x == r.w - 1) lit |= pix[static_cast<size_t>(y) * r.w + x] >> 24 != 0;
-        return lit;
-    };
-    const auto lit = [&](const std::vector<uint32_t>& pix, uint32_t colour, int from) {
-        return std::count(pix.begin() + static_cast<ptrdiff_t>(from) * r.w, pix.end(), 0xFF000000u | colour);
-    };
-    std::vector<std::string> languages = {""};
-    WIN32_FIND_DATAA found;
-    const HANDLE files = FindFirstFileA("..\\..\\..\\lang\\*.txt", &found);
-    do languages.push_back(found.cFileName); while (FindNextFileA(files, &found));
-    FindClose(files);
-    CHECK(languages.size() == 20);
-    for (const std::string& file : languages) {
-        g_said.clear();
-        g_language = file.empty() ? "en" : file.substr(0, 2);
-        std::ifstream in("..\\..\\..\\lang\\" + file, std::ios::binary);
-        for (std::string line; !file.empty() && std::getline(in, line);)
-            if (const size_t cut = line.find(" = "); cut != std::string::npos) g_said[line.substr(0, cut)] = line.substr(cut + 3, line.find('\r') == std::string::npos ? std::string::npos : line.size() - cut - 4);
-        CHECK(file.empty() || g_said.count("Kills"));
-        for (int at = 1; at < 7; ++at)
-            for (const int best : {0, 1}) {
-                put_at(at);
-                g_rows.at("pb").value = best;
-                count_it(0);
-                CHECK(placed("clock", without));
-                const auto before = drawing("clock", without);
-                count_it(1);
-                CHECK(placed("clock", r) && r.w == without.w && r.x == without.x && r.h > without.h + 3 * 97 / 4 && r.h < without.h + 100);
-                CHECK(at < 4 ? r.y == without.y : r.y + r.h == without.y + without.h);
-                CHECK(r.y > 0 && r.y + r.h < 1080);
-                const auto after = drawing("clock", r);
-                const size_t same = static_cast<size_t>(without.h) * 95 / 100 * r.w;
-                CHECK(std::equal(before.begin(), before.begin() + static_cast<ptrdiff_t>(same), after.begin()));
-                CHECK(!edge(after));
-                CHECK(lit(after, trml::theme().muted, without.h) > 50 && lit(after, trml::theme().bright, without.h) > 50);
-            }
-        if (file == "de.txt" || file == "ja.txt" || file.empty()) {
-            field<uint8_t>(tomb::IFACE_FLAGS) = 1;
-            put_at(file.empty() ? 6 : file == "de.txt" ? 1 : 2);
-            picture(0);
-            to_look_at(file.empty() ? "counters.bmp" : file == "de.txt" ? "counters-de.bmp" : "counters-ja.bmp", true);
-        }
-    }
-    g_said.clear();
-    g_language = "en";
-    // Drawn again when a number changes; in another colour when there is no more to do. Small and large windows.
-    for (const int h : {400, 720, 2160}) {
-        g_h = h;
-        CHECK(placed("clock", r));
-        CHECK(!edge(drawing("clock", r)));
-    }
-    g_h = 1080;
-    CHECK(placed("clock", r));
-    const int below = (r.w * 3 + 9) / 10;
+    // On the screen: drawn again when a number changes, and in another colour when there is no more to do.
+    const TrmlView& v = g_views.at("level");
+    TrmlRect r;
+    put_at(6);
+    CHECK(placed("level", r));
     std::vector<uint32_t> pix(static_cast<size_t>(r.w) * r.h);
     TrmlFrame f = {sizeof f, r.w, r.h, pix.data(), 1, GetTickCount64(), nullptr};
-    CHECK(clock.draw(clock.user, &f) == 1 && lit(pix, trml::theme().hi, below) == 0);
+    const auto done = [&] { return std::count(pix.begin(), pix.end(), 0xFF000000u | trml::theme().hi); };
+    CHECK(v.draw(v.user, &f) == 1 && done() == 0);
     f.fresh = 0;
-    CHECK(placed("clock", r) && clock.draw(clock.user, &f) == 0);
+    CHECK(placed("level", r) && v.draw(v.user, &f) == 0);
     points(1) = points(2) = 0;
     mem<uint32_t>(c.kills) = 6;
-    const int time = mem<int32_t>(G->level_timer);
     CHECK(count() == 3 && is(1, "Kills", 6, 6));
-    mem<int32_t>(G->level_timer) = time;
-    CHECK(placed("clock", r) && clock.draw(clock.user, &f) == 1 && lit(pix, trml::theme().hi, below) > 50);
-    // Each by itself, in any mix: only what is on, from the top without gaps, each as it is with the others, and never cut.
-    const std::vector<std::pair<const char*, int>> parts = {{"clock", 62}, {"pb", 38}, {"secrets", 28}, {"kills", 28}, {"items", 28}};
-    const int full = 97;
-    const auto only = [&](unsigned mix) { for (size_t i = 0; i < parts.size(); ++i) g_rows.at(parts[i].first).value = mix >> i & 1; };
-    const auto rows_of = [&](const std::vector<uint32_t>& all, int from, int to) {
-        return std::vector<uint32_t>(all.begin() + static_cast<ptrdiff_t>(from) * r.w, all.begin() + static_cast<ptrdiff_t>(to) * r.w);
-    };
-    std::vector<std::vector<uint32_t>> lone;
-    put_at(1);
-    for (unsigned i = 0; i < parts.size(); ++i) {
-        only(1u << i);
-        CHECK(placed("clock", r));
-        lone.push_back(drawing("clock", r));
-        CHECK(std::count_if(lone[i].begin(), lone[i].end(), [](uint32_t p) { return p >> 24 != 0; }) > 100);
-    }
-    only(0);
-    CHECK(!placed("clock", r));
-    for (const int where : {1, 6})
-        for (unsigned mix = 1; mix < 32; ++mix) {
-            put_at(where);
-            only(mix);
-            CHECK(placed("clock", r) && (where == 1 ? r.y > 0 : r.y + r.h == 1080 - 32));
-            const auto all = drawing("clock", r);
-            CHECK(!edge(all));
-            int from = 0;
-            for (unsigned i = 0; i < parts.size(); ++i) {
-                if (!(mix >> i & 1)) continue;
-                const int begins = full * from / 100, tall = full * parts[i].second / 100;
-                CHECK(begins + tall <= r.h);
-                if (where == 1) {                    // (rounded, it can be a line higher or lower; its own middle, clear of what is beside it)
-                    bool same = false;
-                    for (const int by : {-1, 0, 1})
-                        if (begins + by >= 0 && begins + by + tall <= r.h)
-                            same |= rows_of(all, begins + by + tall / 4, begins + by + tall * 3 / 4) == rows_of(lone[i], tall / 4, tall * 3 / 4);
-                    CHECK(same);
-                }
-                from += parts[i].second;
-            }
-            CHECK(r.h >= full * from / 100 && r.h <= full * from / 100 + 8);
-        }
-    only(0b01001);                                   // (to look at: the clock and the kills, then only the secrets)
-    to_look_at("clock-and-kills.bmp", true);
-    only(0b00100);
-    to_look_at("secrets.bmp", true);
-    only(31);
+    CHECK(placed("level", r) && v.draw(v.user, &f) == 1 && done() > 50);
     mem<uint8_t*>(G->world.lara_item) = nullptr;
 }
 
 // ---- all of it out of the way of the bars and the ammo ----
 
 static void out_of_the_way() {
-    std::map<std::string, double> before;
-    for (const char* id : {"info_at", "clock_moves", "pb", "secrets", "kills", "items"}) before[id] = g_rows.at(id).value;
-    g_rows.at("clock").value = 1;
-    level();
-    put_at(1);
-    field<int32_t>(tomb::IFACE_LEVEL) = 2;
-    g_tick(nullptr, TRML_TICK_PRE);
-    g_tick(nullptr, TRML_TICK_POST);
-    const auto meet = [](const TrmlRect& a, const TrmlRect& b) { return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; };
+    to_show();
     const auto line = [](double n) { return static_cast<int>(n * 4.5); };
     const auto ammo = [&](int graphics) {            // where it is written: digits stand on that line
         const int wide = g_number == 3 ? 66 : 56, on = g_number == 1 ? 40 : g_number == 2 ? (graphics ? 40 : 54) : graphics ? 54 : 204;
         return TrmlRect{1920 - line(wide), line(on - 12), line(wide), line(12)};
     };
     const auto shown = [](uint32_t mask, uint32_t enemies = 0) { picture(mask, enemies); picture(mask, enemies); };
-    TrmlRect r;
+    constexpr unsigned TIME = 1, BOTH = 3;           // of the clock
+    // All that there is, as one: false: not all of it is there.
+    const auto all_of = [](unsigned sections, TrmlRect& r) {
+        bool there = true, first = true;
+        for (int s = 0; s < SECTIONS; ++s) {
+            TrmlRect one;
+            if (placed(VIEWS[s], one) != (sections >> s & 1)) there = false;
+            if (!(sections >> s & 1)) continue;
+            const int right = std::max(first ? 0 : r.x + r.w, one.x + one.w), down = std::max(first ? 0 : r.y + r.h, one.y + one.h);
+            r.x = first ? one.x : std::min(r.x, one.x);
+            r.y = first ? one.y : std::min(r.y, one.y);
+            r.w = right - r.x;
+            r.h = down - r.y;
+            first = false;
+        }
+        return there;
+    };
+    struct { unsigned sections, clock; } constexpr MIXES[] = {{1, TIME}, {1, BOTH}, {2, 0}, {4, 0}, {3, BOTH}, {6, 0}, {7, BOTH}};
+    const auto show_mix = [&](unsigned sections, unsigned clock) {
+        show(CLOCK, clock);
+        show(LEVEL, sections & 2 ? ~0u : 0);
+        show(TECHNICAL, sections & 4 ? ~0u : 0);
+    };
+    TrmlRect r = {};
     for (const int moves : {0, 1})
         for (int at = 1; at < 7; ++at)
-            for (int k = 0; k < 8; ++k) {            // the graphics, with the best time or not, with the counters or not
-                const uint8_t graphics = k & 1;
-                field<uint8_t>(tomb::IFACE_FLAGS) = graphics;
-                g_rows.at("clock_moves").value = moves;
-                put_at(at);
-                g_rows.at("pb").value = k >> 1 & 1;
-                count_it(k >> 2 & 1);
-                shown(0);
-                CHECK(placed("clock", r));
-                const TrmlRect first = r;
-                bool covers = false, moved = false, out = false;
-                for (uint32_t mask = 0; mask < 32; ++mask)
-                    for (const uint32_t enemies : {0u, 1u, 3u}) {
-                        if (enemies == 3 && !moves) continue;   // (fixed, there is room for one of them)
-                        shown(mask, enemies);
-                        out |= !placed("clock", r) || r.x < 0 || r.y < 0 || r.x + r.w > 1920 || r.y + r.h > 1080;
-                        moved |= r.x != first.x || r.y != first.y || r.w != first.w || r.h != first.h;
-                        for (int b = 0; b < bars::ALL; ++b)
-                            if (bars::shown(b)) covers |= meet(r, b == tomb::AMMO ? ammo(graphics) : bars::place(b, 1920, 1080));
-                    }
-                CHECK(!covers);
-                CHECK(!out);
-                CHECK(moves || !moved);
-            }
+            for (const auto& mix : MIXES)
+                for (const uint8_t graphics : {0, 1}) {
+                    field<uint8_t>(tomb::IFACE_FLAGS) = graphics;
+                    g_rows.at("clock_moves").value = moves;
+                    put_at(at);
+                    show_mix(mix.sections, mix.clock);
+                    shown(0);
+                    CHECK(all_of(mix.sections, r));
+                    const TrmlRect first = r;
+                    bool covers = false, moved = false, out = false;
+                    for (uint32_t mask = 0; mask < 32; ++mask)
+                        for (const uint32_t enemies : {0u, 1u, 3u}) {
+                            if (enemies == 3 && !moves) continue;   // (fixed, there is room for one of them)
+                            if (enemies && at != 5) continue;       // (they are at the bottom in the middle)
+                            shown(mask, enemies);
+                            out |= !all_of(mix.sections, r) || r.x < 0 || r.y < 0 || r.x + r.w > 1920 || r.y + r.h > 1080;
+                            moved |= r.x != first.x || r.y != first.y || r.w != first.w || r.h != first.h;
+                            for (int b = 0; b < bars::ALL; ++b)
+                                if (bars::shown(b)) covers |= meet(r, b == tomb::AMMO ? ammo(graphics) : bars::place(b, 1920, 1080));
+                        }
+                    CHECK(!covers);
+                    CHECK(!out);
+                    CHECK(moves || !moved);
+                }
     // In III with the old graphics the ammo is at the bottom on the right: what does not reach it stays, the rest goes above it and comes
     // back, or, fixed, is beside it. In the others there is nothing to get away from.
     constexpr uint32_t AMMO = 1u << tomb::AMMO;
-    const auto now = [&](uint32_t mask) { shown(mask); return placed("clock", r) ? r.y + r.h : -1; };
     for (const uint8_t graphics : {0, 1}) {
         const bool there = g_number == 3 && !graphics;
         field<uint8_t>(tomb::IFACE_FLAGS) = graphics;
         put_at(6);
-        g_rows.at("pb").value = 1;
-        for (const int counters : {0, 1}) {
-            count_it(counters);
+        for (const unsigned sections : {1u, 3u, 7u}) {
+            const auto now = [&](uint32_t mask) { shown(mask); return all_of(sections, r) ? r.y + r.h : -1; };
+            const bool high = there && sections > 1;
+            show_mix(sections, BOTH);
             g_rows.at("clock_moves").value = 0;
-            CHECK(now(0) == 1080 - 32 && (r.x + r.w == 1920 - 32) == !(there && counters));
+            CHECK(now(0) == 1080 - 32 && (r.x + r.w == 1920 - 32) == !high);
             const int x = r.x;
             CHECK(now(AMMO) == 1080 - 32 && r.x == x);
             g_rows.at("clock_moves").value = 1;
             CHECK(now(0) == 1080 - 32 && r.x + r.w == 1920 - 32);
             const int up = now(AMMO);
-            CHECK(there && counters ? up < line(204 - 12) && up > line(204 - 24) : up == 1080 - 32);
+            CHECK(high ? up < line(204 - 12) && up > line(204 - 24) : up == 1080 - 32);
             CHECK(r.x + r.w == 1920 - 32);
-            if (there && counters) to_look_at("counters-ammo.bmp", true);
+            if (high) to_look_at(sections == 7 ? "sections-ammo.bmp" : "counters-ammo.bmp", true);
             CHECK(now(0) == up);
             Sleep(750);
             CHECK(now(0) == 1080 - 32);
         }
     }
+    // Each place on its own: where a bar goes away it waits, and where nothing changes nothing moves.
+    field<uint8_t>(tomb::IFACE_FLAGS) = 1;
+    show_mix(7, BOTH);
+    put(CLOCK, 1);
+    put(LEVEL, 3);
+    put(TECHNICAL, 5);
+    TrmlRect q[SECTIONS];
+    const auto where = [&](uint32_t mask, uint32_t enemies) {
+        shown(mask, enemies);
+        for (int s = 0; s < SECTIONS; ++s) CHECK(placed(VIEWS[s], q[s]));
+        return std::vector<int>{q[CLOCK].y, q[LEVEL].y, q[TECHNICAL].y + q[TECHNICAL].h};
+    };
+    const std::vector<int> rest = where(0, 0), health = where(1, 0), all = where(3, 1);
+    CHECK(rest == std::vector<int>({32, 32, 1080 - 32}));
+    CHECK(health[0] == 32 && health[1] > line(17) && health[2] == rest[2]);
+    CHECK(all[0] > line(17) && all[1] == health[1] && all[2] < line(218));
+    to_look_at("sections-bars.bmp", true);
+    CHECK(where(0, 0) == all);
+    Sleep(750);
+    CHECK(where(0, 0) == rest);
     CHECK(bars::known());                            // (else all of it would have been as if fixed)
-    for (const auto& [id, value] : before) g_rows.at(id).value = value;
+    show_all(0);
     field<int32_t>(tomb::IFACE_LEVEL) = 3;           // (the counters are no more those of the level that comes next)
     g_tick(nullptr, TRML_TICK_PRE);
     g_tick(nullptr, TRML_TICK_POST);
+    mem<uint8_t*>(G->world.lara_item) = nullptr;
 }
 
 static void on_the_game(const wchar_t* file, bool screen) {
@@ -1258,9 +1617,13 @@ static void on_the_game(const wchar_t* file, bool screen) {
     G = &tomb::game(uint32_t(1) << (g_number - 1));
     CHECK(CopyFileW(file, L"game.dll", TRUE) && CreateDirectoryW(L"mods", nullptr) && CreateDirectoryW(L"mods\\levels", nullptr));
     std::ofstream("mods/levels/times.txt", std::ios::binary) << "; as Level Select 0.6 wrote it\r\n1 70  0:02.3  x\r\n2+ 90000  50:00.0  x\r\n";
-    // What was chosen before: in Level Select; in this mod until 0.4 (that counts more); there, no clock.
-    std::ofstream("mods/levels.ini", std::ios::binary) << "[settings]\nresources=2\nclock_at=5\nclock_best=0\nclock_moves=9\n";
-    if (g_number > 1) std::ofstream("mods/hud.ini", std::ios::binary) << (g_number == 2 ? "[settings]\nclock_at=3\nclock_best=1\nclock_moves=1\n" : "[settings]\nclock_at=0\nclock_best=1\n");
+    // What was chosen before. In the first half: in Level Select only; in this mod until 0.4 (that counts more); there, no clock. In the other:
+    // nothing at all; everything in this version, with what is left of the old ones; one row for all the counters, and a part of this version.
+    std::ofstream("mods/levels.ini", std::ios::binary) << (screen ? "[settings]\nresources=2\n" : "[settings]\nresources=2\nclock_at=5\nclock_best=0\nclock_moves=9\n");
+    static constexpr const char* BEFORE[2][3] = {
+        {"", "clock_at=3\nclock_best=1\nclock_moves=1\n", "clock_at=0\nclock_best=1\n"},
+        {"", "clock_at=2\nclock_best=0\ncounters=1\nclock_moves=1\nclock_on=0\ninfo_at=3\npb=1\nlevel_on=0\nlevel_at=5\nbars_on=0\n", "clock_best=0\nclock_moves=0\ncounters=1\nclock_at=5\ninfo_at=0\nclock_on=1\n"}};
+    if (const std::string ini = BEFORE[screen][g_number - 1]; !ini.empty()) std::ofstream("mods/hud.ini", std::ios::binary) << "[settings]\n" + ini;
     wchar_t path[MAX_PATH];
     GetFullPathNameW(L"game.dll", MAX_PATH, path, nullptr);
     g_base = reinterpret_cast<uint8_t*>(LoadLibraryW(path));
@@ -1282,21 +1645,39 @@ static void on_the_game(const wchar_t* file, bool screen) {
     if (g_number == 2) cheats();
     CHECK(g_rows.count("time_" + std::to_string(G->levels)) == 1 && !g_rows.count("time_" + std::to_string(G->levels + 1)));
     const auto begins = [](const char* id) { return static_cast<int>(g_rows.at(id).value); };
-    CHECK(begins("info_at") == (g_number == 1 ? 4 : g_number == 2 ? 2 : 0) && begins("clock") == (g_number != 3) && begins("pb") == (g_number == 2) && begins("clock_moves") == 0);
-    for (const char* id : {"secrets", "kills", "items"}) CHECK(begins(id) == (g_number != 3));
+    // How the rows begin (those that have a value in this version's file would get it from the loader: here they stay as they are without).
+    std::map<std::string, int> first = {{"clock_moves", 1}, {"info_at", 0}, {"level_at", 0}, {"tech_at", 2}, {"clock", 1}, {"pb", 0}, {"secrets", 1}, {"kills", 1}, {"items", 1},
+                                        {"speed", 1}, {"speed_up", 1}, {"position", 1}, {"angle", 1}, {"room", 1}, {"animation", 0}, {"fps", 0},
+                                        {"clock_on", 0}, {"level_on", 0}, {"tech_on", 0}, {"bars_on", 0}, {"clock_key", 0}, {"level_key", 0}, {"tech_key", 0}, {"bars_key", 0}};
+    using Changed = std::map<std::string, int>;
+    const Changed changed[2][3] = {{{{"clock_moves", 0}, {"clock_on", 1}, {"info_at", 4}}, {{"clock_on", 1}, {"info_at", 2}, {"pb", 1}, {"bars_on", 1}}, {{"clock_moves", 0}, {"pb", 1}, {"bars_on", 1}}},
+                                   {{}, {}, {{"bars_on", 1}, {"level_on", 1}, {"level_at", 4}}}};
+    for (const auto& [id, value] : changed[screen][g_number - 1]) first.at(id) = value;
+    for (const auto& [id, value] : first) {
+        if (begins(id.c_str()) != value) printf("%s begins as %d\n", id.c_str(), begins(id.c_str()));
+        CHECK(begins(id.c_str()) == value);
+    }
+    for (const char* id : {"clock_on", "level_on", "tech_on", "bars_on"}) g_rows.at(id).value = 1;   // (from here on all sections are there, and are empty)
+    show_all(0);
+    CHECK(g_page == "clock_moves [Clock] clock_on info_at clock_key clock pb times [Level information] level_on level_at level_key secrets kills items "
+                    "[Technical data] tech_on tech_at tech_key speed speed_up position angle room animation fps "
+                    "[Bars and enemies] bars_on bars_key bar_values target_bar damage");
     CHECK(g_rows.at("times").row.kind == TRML_PAGE);   // the best times are on a page of their own, and nothing else is
     for (const auto& [id, r] : g_rows) CHECK(!!(r.row.flags & TRML_ON_PAGE) == (id.rfind("time_", 0) == 0));
-    CHECK(g_tick && g_rows.at("bar_values").value == 1 && g_rows.at("damage").value == 1 && g_rows.at("target_bar").value == 1 && g_views.size() == 1 + bars::ALL + 1 + 12);
+    CHECK(g_tick && g_rows.at("bar_values").value == 1 && g_rows.at("damage").value == 1 && g_rows.at("target_bar").value == 1 && g_views.size() == SECTIONS + bars::ALL + 1 + 12);
     if (screen) {
+        technical_data();
+        on_the_sections();
         out_of_the_way();
-        mem<uint8_t*>(G->world.lara_item) = nullptr;
-        on_the_screen();
         on_the_counters();
+        show(LEVEL, 0);
+        on_the_screen();                             // (the last one: it ends with another mod where the bars are drawn)
     } else {
         best_times();
         on_the_bars();
         on_the_enemies();
         on_the_target();
+        the_key_of_the_bars();
     }
     if (g_failed) printf("%s\n", g_log.c_str());
 }

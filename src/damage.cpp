@@ -13,12 +13,14 @@
 #include "games.h"
 #include "items.h"
 #include "scene.h"
+#include "sections.h"
 #include "target.h"
 #include "text.h"
 
 namespace {
 
 trml::Value on;
+bool wanted() { return on && sections::shown(sections::BARS); }
 
 // ---- the numbers on the screen (the game adds them, the loader's thread for the views shows them) ----
 
@@ -63,7 +65,7 @@ struct Shown {
 } g_shown[MOST];                                  // the views' thread: what is to be drawn, from place to draw
 
 template <int N> bool number_place(int w, int h, TrmlRect& r) {
-    if (!on || !bars::alive()) return false;
+    if (!wanted() || !bars::alive()) return false;
     Number n;
     {
         const std::lock_guard hold(g_lock);
@@ -182,7 +184,7 @@ void damage::tick(int phase) {
         }
         const int had = std::exchange(e.points, points);
         e.most = std::max(e.most, points);
-        if (!on || had < 1 || points >= had || spared(item, is)) continue;
+        if (!wanted() || had < 1 || points >= had || spared(item, is)) continue;
         // Blown up: at once GONE. (So is who only goes away, but nothing has hit him.)
         const uint16_t flags = tomb::field<uint16_t>(item, tomb::ITEM_FLAGS);
         const bool gone = points <= tomb::GONE;
