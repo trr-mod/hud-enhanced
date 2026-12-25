@@ -21,6 +21,8 @@ Your best time as a new game, and after a + the one in New Game+. It counts when
 Bonus levels = Επιπλέον επίπεδα
 Numbers on the bars = Αριθμοί στις μπάρες
 On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = Σε κάθε μπάρα, πόσο απομένει και πόσο μπορεί να είναι το πολύ: υγεία, αέρας, σπριντ, κρύο και η υγεία των μεγαλύτερων εχθρών.
+Health bar on the target = Μπάρα υγείας στον στόχο
+Above the enemy Lara's guns point at, a small bar with the health it has left. It has numbers too, if the other bars have them. = Πάνω από τον εχθρό που σημαδεύουν τα όπλα της Λάρα, μια μικρή μπάρα με την υγεία που του απομένει. Έχει και αριθμούς, αν έχουν οι άλλες μπάρες.
 Damage numbers = Αριθμοί ζημιάς
 Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = Κάθε φορά που ένας εχθρός πληγώνεται, οι πόντοι ζωής που έχασε ανεβαίνουν από πάνω του. Το χτύπημα που σκοτώνει είναι μεγαλύτερο και κόκκινο.
 ; The levels, as the game calls them

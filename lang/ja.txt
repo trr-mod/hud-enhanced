@@ -21,6 +21,8 @@ Your best time as a new game, and after a + the one in New Game+. It counts when
 Bonus levels = ボーナスレベル
 Numbers on the bars = バーの数値
 On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = 各バーに残りと最大値を表示します：体力、空気、ダッシュ、寒さ、そして大きな敵の体力。
+Health bar on the target = 標的の体力バー
+Above the enemy Lara's guns point at, a small bar with the health it has left. It has numbers too, if the other bars have them. = ララの銃が狙っている敵の上に、残りの体力を示す小さなバーを表示します。ほかのバーに数値があれば、このバーにも表示されます。
 Damage numbers = ダメージの数値
 Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = 敵がダメージを受けるたびに、失ったヒットポイントがその上に浮かび上がります。とどめの一撃は大きく赤く表示されます。
 ; The levels, as the game calls them

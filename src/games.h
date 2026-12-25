@@ -9,6 +9,7 @@ namespace tomb {
 
 // The exe's table of callbacks and shared fields.
 constexpr uint32_t IFACE_LEVEL     = 0x340;       // int32: the level loaded
+constexpr uint32_t IFACE_WHOLE_TICKS = 0x374;     // int32: not 0 = things are drawn where the last tick left them, not between two of them
 constexpr uint32_t IFACE_FLAGS     = 0x854;       // uint8: bit 0 = the new graphics, where the bars and the ammo have other places
 constexpr uint32_t IFACE_CHALLENGE = 0xA94;       // uint32: bit 0 = a challenge is on
 constexpr uint32_t IFACE_TOUGHNESS = 0x9E9;       // uint8: which of the scales the challenge has chosen for what enemies can take
@@ -27,6 +28,7 @@ constexpr uint32_t ITEM_NEXT_ITEM = 0x1E;         // int16: the next one in the 
 constexpr uint32_t ITEM_HITPOINTS = 0x26;         // int16: under 1 = dead, and GONE a little later
 constexpr uint32_t ITEM_PHASE     = 0x40;         // int16, Tony's (III): 2 = he can be hurt
 constexpr uint32_t ITEM_POS       = 0x58;         // int32 x, y, z; y grows downward
+constexpr uint32_t ITEM_POS_BEFORE = 0x6C;        // the same, a tick before
 constexpr uint32_t ITEM_FLAGS     = 0x1E4;        // uint16
 constexpr uint16_t ITEM_INVISIBLE = 0x06;         // these two bits
 constexpr uint16_t ITEM_HIT       = 0x10;         // it has just been hit

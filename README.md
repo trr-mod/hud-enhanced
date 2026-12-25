@@ -1,9 +1,9 @@
 # HUD Enchanted
 
 Più informazioni sullo schermo mentre giochi, ognuna da accendere e spegnere: il cronometro del livello con il tuo tempo migliore, i numeri
-sulle barre e i danni sopra i nemici. È una mod per TR Mod Loader e **Tomb Raider I-III Remastered**.
+sulle barre, la salute del nemico a cui Lara mira e i danni sopra i nemici. È una mod per TR Mod Loader e **Tomb Raider I-III Remastered**.
 
-Versione 0.3.
+Versione 0.4.
 
 ## Giochi
 
@@ -37,6 +37,7 @@ Con F11, alla pagina "HUD Enchanted", dalla schermata del titolo o mentre giochi
 | Tempo migliore (PB) sotto il cronometro | se si vede; spento, il cronometro mostra solo il tempo del livello |
 | Posizione del cronometro | fissa o dinamica (vedi sotto) |
 | Numeri sulle barre | su ogni barra, il valore attuale e quello massimo |
+| Barra della salute sul bersaglio | una piccola barra sopra il nemico a cui Lara mira |
 | Numeri dei danni | i punti vita che un nemico perde salgono sopra di lui |
 | Visualizza PB | apre l'elenco dei tempi migliori, uno per ogni livello, anche quelli bonus: prima quello in una nuova partita e, dopo un `+`, quello in Nuova partita +. Esc riporta alla pagina della mod |
 
@@ -65,6 +66,15 @@ Al centro di ogni barra che il gioco mostra c'è `attuale / massimo`, con i valo
 
 Nelle sfide i massimi sono quelli della sfida. I numeri compaiono e spariscono con la barra. Se un'altra mod occupa il punto in cui il gioco
 disegna le barre non si vedono, e `loader.log` lo dice.
+
+### Barra della salute sul bersaglio
+
+Sopra la testa del nemico a cui mirano le armi di Lara c'è una piccola barra rossa con la salute che gli resta. Vale per tutti i nemici, anche
+quelli che hanno già la barra grande in basso. Se i numeri sulle barre sono accesi, ha anche `attuale / massimo`.
+
+Quando Lara smette di mirare, o il nemico muore, la barra svanisce in poco più di mezzo secondo; se Lara cambia bersaglio passa subito al
+nuovo. Come i numeri dei danni, non c'è per chi non perde davvero punti vita, e non si vede se un'altra mod occupa il punto in cui il gioco
+disegna le barre.
 
 ### Numeri dei danni
 
@@ -105,7 +115,7 @@ Il compilatore è quello di `tr-mod-loader`, se quella repository è nella carte
 viene scaricato in `.toolchain\` (circa 180 MB, 700 su disco). Non installa nulla: per toglierlo basta cancellare la cartella.
 
 Le prove usano il codice di una copia dei tre giochi che non vengono avviati (il gioco vero e proprio è simulato): finiscono ogni livello e, in
-un piccolo livello fatto apposta, controllano i numeri sulle barre e i danni. Poi caricano la mod nel loader compilato, da sola e insieme
+un piccolo livello fatto apposta, controllano i numeri sulle barre, la barra sul bersaglio e i danni. Poi caricano la mod nel loader compilato, da sola e insieme
 alle altre mod che trovano compilate nelle cartelle accanto. Servono il gioco (la sua cartella viene solo letta) e `tr-mod-loader` compilato;
 se manca qualcosa viene saltato. In `build\run-...` restano le immagini di quello che la mod disegna.
 

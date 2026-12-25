@@ -21,6 +21,8 @@ Your best time as a new game, and after a + the one in New Game+. It counts when
 Bonus levels = Niveaux bonus
 Numbers on the bars = Chiffres sur les barres
 On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = Sur chaque barre, ce qui reste et le maximum possible : santé, air, sprint, froid, et la santé des plus gros ennemis.
+Health bar on the target = Barre de santé sur la cible
+Above the enemy Lara's guns point at, a small bar with the health it has left. It has numbers too, if the other bars have them. = Au-dessus de l'ennemi que visent les armes de Lara, une petite barre avec la santé qui lui reste. Elle a aussi des chiffres, si les autres barres en ont.
 Damage numbers = Chiffres de dégâts
 Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = Chaque fois qu'un ennemi est touché, les points de vie qu'il a perdus s'élèvent au-dessus de lui. Le coup qui tue est plus grand et rouge.
 ; The levels, as the game calls them

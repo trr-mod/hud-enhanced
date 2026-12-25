@@ -21,6 +21,8 @@ Your best time as a new game, and after a + the one in New Game+. It counts when
 Bonus levels = Bonusové úrovne
 Numbers on the bars = Čísla na ukazovateľoch
 On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = Na každom ukazovateli koľko zostáva a koľko môže byť najviac: zdravie, vzduch, šprint, chlad a zdravie najväčších nepriateľov.
+Health bar on the target = Ukazovateľ zdravia cieľa
+Above the enemy Lara's guns point at, a small bar with the health it has left. It has numbers too, if the other bars have them. = Nad nepriateľom, na ktorého Lara mieri, malý ukazovateľ so zostávajúcim zdravím. Má aj čísla, ak ich majú ostatné ukazovatele.
 Damage numbers = Čísla poškodenia
 Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = Vždy, keď je nepriateľ zranený, vystúpia nad ním stratené body zdravia. Smrtiaci zásah je väčší a červený.
 ; The levels, as the game calls them

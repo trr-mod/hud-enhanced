@@ -21,6 +21,8 @@ Your best time as a new game, and after a + the one in New Game+. It counts when
 Bonus levels = Бонусные уровни
 Numbers on the bars = Числа на полосах
 On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = На каждой полосе — сколько осталось и сколько может быть самое большее: здоровье, воздух, рывок, холод и здоровье самых крупных врагов.
+Health bar on the target = Полоса здоровья цели
+Above the enemy Lara's guns point at, a small bar with the health it has left. It has numbers too, if the other bars have them. = Над врагом, в которого целится Лара, маленькая полоса с оставшимся у него здоровьем. На ней есть и числа, если они есть на других полосах.
 Damage numbers = Числа урона
 Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = Каждый раз, когда враг ранен, над ним поднимаются потерянные очки здоровья. Смертельное попадание крупнее и красное.
 ; The levels, as the game calls them

@@ -21,6 +21,8 @@ Your best time as a new game, and after a + the one in New Game+. It counts when
 Bonus levels = Bonusbaner
 Numbers on the bars = Tal på bjælkerne
 On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = På hver bjælke hvor meget der er tilbage, og hvor meget der højst kan være: helbred, luft, sprint, kulde og de største fjenders helbred.
+Health bar on the target = Helbredsbjælke på målet
+Above the enemy Lara's guns point at, a small bar with the health it has left. It has numbers too, if the other bars have them. = Over den fjende, Laras våben peger på, en lille bjælke med det helbred, den har tilbage. Den har også tal, hvis de andre bjælker har det.
 Damage numbers = Skadetal
 Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = Hver gang en fjende bliver såret, stiger de mistede livspoint op over den. Det dræbende skud er større og rødt.
 ; The levels, as the game calls them

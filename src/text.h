@@ -15,3 +15,4 @@ int text_width(const char* utf8, Face face, int px);
 void draw_text(const Picture& p, const char* utf8, Face face, int px, int x, int y, Align align, uint32_t colour);
 // Digits, in the middle of the picture, with a dark edge all around instead of the shadow: to be read on anything.
 void draw_outlined(const Picture& p, const char* utf8, int px, uint32_t colour);
+void fade(const Picture& p, int step, int steps);   // what is drawn: step of steps of it, the rest is seen through

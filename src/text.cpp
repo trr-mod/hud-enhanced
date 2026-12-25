@@ -156,3 +156,9 @@ void draw_outlined(const Picture& p, const char* utf8, int px, uint32_t colour) 
             if (const uint32_t a = text(i, j)) blend(d, colour, a);
         }
 }
+
+void fade(const Picture& p, int step, int steps) {
+    if (step >= steps) return;
+    auto* const bytes = reinterpret_cast<uint8_t*>(p.pix);
+    std::for_each(bytes, bytes + static_cast<size_t>(p.w) * p.h * 4, [&](uint8_t& b) { b = static_cast<uint8_t>(b * step / steps); });
+}

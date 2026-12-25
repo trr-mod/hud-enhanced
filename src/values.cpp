@@ -8,7 +8,6 @@
 
 #include "bars.h"
 #include "damage.h"
-#include "text.h"
 
 namespace {
 
@@ -31,7 +30,7 @@ template <int BAR> bool value_draw(const TrmlFrame& f) {
     if (!f.fresh && v == drawn) return false;
     drawn = v;
     memset(f.pixels, 0, static_cast<size_t>(f.w) * f.h * 4);
-    draw_outlined({f.pixels, f.w, f.h}, (std::to_string(v & 0xFFFF) + " / " + std::to_string(v >> 16)).c_str(), f.h * 72 / 100, 0xFFFFFF);
+    values::write({f.pixels, f.w, f.h}, static_cast<int>(v & 0xFFFF), static_cast<int>(v >> 16));
     return true;
 }
 template <int... BAR> void add(trml::Mod& mod, std::integer_sequence<int, BAR...>) {
@@ -45,6 +44,12 @@ void values::init(trml::Mod& mod) {
                     {.desc = "On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies."});
     static_assert(tomb::AMMO == tomb::BARS - 1);  // (which is no bar: it never has a value)
     add(mod, std::make_integer_sequence<int, bars::ALL>());
+}
+
+bool values::wanted() { return bool(on); }
+
+void values::write(const Picture& bar, int left, int most) {
+    draw_outlined(bar, (std::to_string(left) + " / " + std::to_string(most)).c_str(), bar.h * 72 / 100, 0xFFFFFF);
 }
 
 void values::take() {

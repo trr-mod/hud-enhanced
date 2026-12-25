@@ -12,6 +12,7 @@
 #include "bars.h"
 #include "games.h"
 #include "scene.h"
+#include "target.h"
 #include "text.h"
 
 namespace {
@@ -26,13 +27,14 @@ constexpr int MOST = 12, STEPS = 16;              // that many at a time; the st
 struct Number {
     int item = -1, lost = 0, side = 0;
     bool last = false;                            // the one that killed it
+    bool bar = false;                             // it rises from above the target's bar
     scene::Place at = {};
     ULONGLONG born = 0;
 };
 Number g_numbers[MOST];
 std::mutex g_lock;
 
-void add(int item, const scene::Place& at, int lost, bool last) {
+void add(int item, const scene::Place& at, int lost, bool last, bool bar) {
     static int turn = 0;
     const ULONGLONG now = GetTickCount64();
     const std::lock_guard hold(g_lock);
@@ -46,7 +48,7 @@ void add(int item, const scene::Place& at, int lost, bool last) {
         if (n.born < to->born) to = &n;
     }
     static constexpr int SIDES[] = {0, 1, -1};    // one after the other they do not cover each other
-    *to = {item, lost, SIDES[turn++ % 3], last, at, now};
+    *to = {item, lost, SIDES[turn++ % 3], last, bar, at, now};
 }
 void forget() {
     const std::lock_guard hold(g_lock);
@@ -74,10 +76,11 @@ template <int N> bool number_place(int w, int h, TrmlRect& r) {
     r.h = px * 3 / 2;
     if (x < 0 || x > w || y > h) return false;
     const double left = 1 - static_cast<double>(age) / LIFE;
+    const int bar = n.bar ? target::LINES * h / tomb::HUD_LINES : 0;
     x += n.side * px * 0.9;
-    y -= h * 0.09 * (1 - left * left) + r.h / 2.0;   // (it rises, more and more slowly)
+    y -= h * 0.09 * (1 - left * left) + r.h / 2.0 + bar;   // (it rises, more and more slowly)
     r.x = std::clamp(static_cast<int>(x) - r.w / 2, 0, std::max(0, w - r.w));
-    r.y = std::clamp(static_cast<int>(y) - r.h / 2, h / 40, std::max(h / 40, h - r.h));   // (a tall one near her: still on the screen)
+    r.y = std::clamp(static_cast<int>(y) - r.h / 2, h / 40 + bar, std::max(h / 40 + bar, h - r.h));   // (a tall one near her: still on the screen)
     g_shown[N] = {n.lost, age < FADES ? STEPS : 1 + static_cast<int>((LIFE - age) * (STEPS - 1) / (LIFE - FADES)), n.last};
     return true;
 }
@@ -86,11 +89,10 @@ template <int N> bool number_draw(const TrmlFrame& f) {
     const Shown& s = g_shown[N];
     if (!f.fresh && s == drawn) return false;
     drawn = s;
-    const size_t bytes = static_cast<size_t>(f.w) * f.h * 4;
-    memset(f.pixels, 0, bytes);
-    draw_outlined({f.pixels, f.w, f.h}, std::to_string(s.lost).c_str(), f.h * 2 / 3, s.last ? 0xFF5A3C : 0xFFE9B0);
-    auto* p = reinterpret_cast<uint8_t*>(f.pixels);
-    if (s.step < STEPS) std::for_each(p, p + bytes, [&](uint8_t& b) { b = static_cast<uint8_t>(b * s.step / STEPS); });
+    memset(f.pixels, 0, static_cast<size_t>(f.w) * f.h * 4);
+    const Picture p = {f.pixels, f.w, f.h};
+    draw_outlined(p, std::to_string(s.lost).c_str(), f.h * 2 / 3, s.last ? 0xFF5A3C : 0xFFE9B0);
+    fade(p, s.step, STEPS);
     return true;
 }
 template <int... N> void add_views(trml::Mod& mod, std::integer_sequence<int, N...>) {
@@ -150,7 +152,7 @@ void hurt(int number, uint8_t* item, uint8_t* lara, int lost, bool last) {
     const int32_t* at = &tomb::field<int32_t>(item, tomb::ITEM_POS);
     const int top = at[1] + box[2], middle = at[1] + (box[2] + box[3]) / 2;
     if (item == tomb::at<uint8_t*>(w.lara_info + tomb::INFO_TARGET) || in_sight({at[0], middle, at[2], tomb::field<int16_t>(item, tomb::ITEM_ROOM)}, lara))
-        add(number, {static_cast<double>(at[0]), static_cast<double>(top), static_cast<double>(at[2])}, lost, last);
+        add(number, {static_cast<double>(at[0]), static_cast<double>(top), static_cast<double>(at[2])}, lost, last, target::above(item));
 }
 
 }  // namespace
@@ -198,6 +200,11 @@ void damage::tick(int phase) {
         if (gone ? !(flags & tomb::ITEM_HIT) : (flags & tomb::ITEM_INVISIBLE) == tomb::ITEM_INVISIBLE) continue;
         hurt(static_cast<int>(i), item, lara, gone ? had : had - points, points < 1);
     }
+}
+
+bool damage::counts(uint8_t* item) {
+    const int is = tomb::field<int16_t>(item, tomb::ITEM_OBJECT);
+    return lives(is) && !spared(item, is);
 }
 
 int damage::most(uint8_t* item) {

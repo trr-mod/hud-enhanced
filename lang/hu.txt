@@ -21,6 +21,8 @@ Your best time as a new game, and after a + the one in New Game+. It counts when
 Bonus levels = Bónuszpályák
 Numbers on the bars = Számok a sávokon
 On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = Minden sávon, hogy mennyi maradt és legfeljebb mennyi lehet: egészség, levegő, sprint, hideg és a legnagyobb ellenségek egészsége.
+Health bar on the target = Életsáv a célponton
+Above the enemy Lara's guns point at, a small bar with the health it has left. It has numbers too, if the other bars have them. = A Lara fegyvereivel célzott ellenség fölött egy kis sáv a megmaradt egészségével. Számok is vannak rajta, ha a többi sávon is vannak.
 Damage numbers = Sebzésszámok
 Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = Valahányszor egy ellenség megsebesül, az elvesztett életpontjai felemelkednek fölötte. A halálos találat nagyobb és piros.
 ; The levels, as the game calls them

@@ -21,6 +21,8 @@ Your best time as a new game, and after a + the one in New Game+. It counts when
 Bonus levels = Bonuslevels
 Numbers on the bars = Getallen op de balken
 On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = Op elke balk hoeveel er over is en hoeveel het hoogstens kan zijn: gezondheid, lucht, sprint, kou en de gezondheid van de grootste vijanden.
+Health bar on the target = Gezondheidsbalk op het doelwit
+Above the enemy Lara's guns point at, a small bar with the health it has left. It has numbers too, if the other bars have them. = Boven de vijand waar Lara's wapens op gericht zijn, een kleine balk met de gezondheid die hij nog heeft. Ook met getallen, als de andere balken die hebben.
 Damage numbers = Schadegetallen
 Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = Telkens als een vijand gewond raakt, stijgen de verloren levenspunten boven hem op. De dodelijke treffer is groter en rood.
 ; The levels, as the game calls them

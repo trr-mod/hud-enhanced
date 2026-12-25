@@ -21,6 +21,8 @@ Your best time as a new game, and after a + the one in New Game+. It counts when
 Bonus levels = 奖励关卡
 Numbers on the bars = 状态条上的数字
 On every bar, how much is left and the most there can be: health, air, sprint, cold, and the health of the biggest enemies. = 在每个状态条上显示剩余值和最大值：生命、空气、冲刺、寒冷，以及大型敌人的生命。
+Health bar on the target = 目标的生命条
+Above the enemy Lara's guns point at, a small bar with the health it has left. It has numbers too, if the other bars have them. = 在劳拉的枪所瞄准的敌人上方，显示一个小生命条，表示其剩余生命。如果其他状态条上有数字，它也会有。
 Damage numbers = 伤害数字
 Every time an enemy is hurt, how many hit points it has lost rises above it. The hit that kills is larger and red. = 敌人每次受伤时，失去的生命值会在其上方升起。致命一击更大且为红色。
 ; The levels, as the game calls them

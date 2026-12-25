@@ -400,6 +400,8 @@ static void put(int n, double x, double z, int16_t is, int16_t hp) {   // in squ
     at[0] = static_cast<int32_t>(x * 1024);
     at[1] = 0;
     at[2] = static_cast<int32_t>(z * 1024);
+    memcpy(&tomb::field<int32_t>(item(n), tomb::ITEM_POS_BEFORE), at, 12);
+    tomb::field<uint16_t>(item(n), tomb::ITEM_FLAGS) = 0;
     kind(n) = is;
     points(n) = hp;
 }
@@ -754,6 +756,182 @@ static void on_the_enemies() {
     CHECK(damage::most(item(1)) == 90);
 }
 
+// ---- the health of the one she aims at ----
+
+static void on_the_target() {
+    level();
+    mem<int32_t>(G->level_timer) += 5000;            // (nothing is known of the enemies of before)
+    const auto tick = [] { g_tick(nullptr, TRML_TICK_PRE); g_tick(nullptr, TRML_TICK_POST); ++mem<int32_t>(G->level_timer); };
+    tick();
+    uint8_t*& aim = mem<uint8_t*>(G->world.lara_info + tomb::INFO_TARGET);
+    TrmlRect r;
+    const auto seen = [&] { picture(0); return placed("target", r); };
+    const auto nobody = [&] { aim = nullptr; mem<uint8_t*>(G->world.lara_item) = nullptr; picture(0); mem<uint8_t*>(G->world.lara_item) = item(0); };
+    // How much of it is red, in parts of all, on the line under its rim; how much of the screen behind it can be seen through its rim.
+    const auto red = [&] {
+        const auto pix = drawing("target", r);
+        const int inner = r.w - 2 * std::max(1, r.h / 13);
+        int n = 0;
+        for (int x = 0; x < r.w; ++x) n += (pix[static_cast<size_t>(r.h / 13 + 1) * r.w + x] >> 16 & 0xFF) > 0x80;
+        return static_cast<double>(n) / inner;
+    };
+    const auto solid = [&] { return drawing("target", r)[0] >> 24; };
+    // Where the top of the first one should be now, on the screen.
+    const auto over = [&](double x, double z, double tall) {
+        double px = 0, py = 0;
+        CHECK(scene::project({x, -tall, z}, 1920, 1080, px, py));
+        return std::abs(r.x + r.w / 2 - px) <= 1.5 && std::abs(r.y + 36 - py) <= 1.5;
+    };
+
+    nobody();
+    CHECK(!seen());
+    aim = item(1);
+    points(1) = 13;
+    CHECK(seen() && r.w == 216 && r.h == 27 && over(4.5 * 1024, 5.5 * 1024, TALL));
+    // With the numbers of the other bars, or without them.
+    const auto with = drawing("target", r);
+    CHECK(std::abs(red() - 13 / 20.0) < 0.01 && solid() == 255);
+    g_rows.at("bar_values").value = 0;
+    CHECK(seen());
+    const auto without = drawing("target", r);
+    const auto digits = outlined(r, "13 / 20", r.h * 72 / 100, 0xFFFFFF);
+    CHECK(with != without);
+    for (size_t i = 0; i < with.size(); ++i)
+        if (digits[i] == 0 ? with[i] != without[i] : digits[i] == 0xFFFFFFFF && with[i] != 0xFFFFFFFF) { CHECK(!"the numbers on it"); break; }
+    g_rows.at("bar_values").value = 1;
+    points(1) = 1;
+    CHECK(seen() && red() > 0.04 && red() < 0.06);
+    points(1) = 20;
+    CHECK(seen() && red() > 0.99);
+    // It goes with the enemy, also between two ticks.
+    int32_t* const was = &tomb::field<int32_t>(item(1), tomb::ITEM_POS_BEFORE);
+    was[2] -= 200;
+    mem<int32_t>(G->world.frame_frac) = 0;
+    CHECK(seen() && over(4.5 * 1024, 5.5 * 1024 - 200, TALL));
+    mem<int32_t>(G->world.frame_frac) = 128;
+    CHECK(seen() && over(4.5 * 1024, 5.5 * 1024 - 100, TALL));
+    field<int32_t>(tomb::IFACE_WHOLE_TICKS) = 1;
+    CHECK(seen() && over(4.5 * 1024, 5.5 * 1024, TALL));
+    field<int32_t>(tomb::IFACE_WHOLE_TICKS) = 0;
+    was[2] -= 5000;                                  // (it has been put here)
+    CHECK(seen() && over(4.5 * 1024, 5.5 * 1024, TALL));
+    was[2] += 5200;
+    mem<int32_t>(G->world.frame_frac) = 256;
+    // It does not nod with it.
+    g_frame[2] = -TALL - 200;
+    CHECK(seen() && !over(4.5 * 1024, 5.5 * 1024, TALL + 200));
+    const int soon = r.y;
+    for (int i = 0; i < 100; ++i) { Sleep(10); picture(0); }
+    CHECK(seen() && r.y < soon - 10 && over(4.5 * 1024, 5.5 * 1024, TALL + 200));
+    g_frame[2] = -TALL;
+    nobody();
+    CHECK(!seen());
+    // Her guns leave it: it stays a little, and fades. Another one: at once.
+    aim = item(1);
+    CHECK(seen() && over(4.5 * 1024, 5.5 * 1024, TALL));
+    aim = nullptr;
+    Sleep(100);
+    CHECK(seen() && solid() == 255);
+    Sleep(350);
+    CHECK(seen() && solid() < 200 && solid() > 20);
+    Sleep(300);
+    CHECK(!seen());
+    aim = item(1);
+    CHECK(seen() && solid() == 255);
+    aim = item(2);
+    points(2) = 5;
+    CHECK(seen() && std::abs(red() - 0.25) < 0.01 && over(8.5 * 1024, 5.5 * 1024, TALL));
+    kind(2) = KIND + 1;                              // its place has been taken
+    aim = nullptr;
+    CHECK(!seen());
+    kind(2) = KIND;
+    // Killed: empty for a little. Blown up: also, where it was.
+    aim = item(1);
+    CHECK(seen());
+    points(1) = -4;
+    CHECK(seen() && red() == 0 && drawing("target", r) != with);
+    to_look_at("target-dead.bmp");
+    Sleep(700);
+    CHECK(!seen());
+    points(1) = 20;
+    CHECK(seen());
+    points(1) = tomb::GONE;
+    tomb::field<uint16_t>(item(1), tomb::ITEM_FLAGS) = tomb::ITEM_INVISIBLE | tomb::ITEM_HIT;
+    aim = nullptr;
+    tomb::field<int32_t>(item(1), tomb::ITEM_POS) = 0;
+    CHECK(seen() && red() == 0 && over(4.5 * 1024, 5.5 * 1024, TALL));
+    nobody();
+    // Nobody to show: invisible, a thing, those the game fills up again.
+    level();
+    aim = item(1);
+    tomb::field<uint16_t>(item(1), tomb::ITEM_FLAGS) = tomb::ITEM_INVISIBLE;
+    CHECK(!seen());
+    tomb::field<uint16_t>(item(1), tomb::ITEM_FLAGS) = 0;
+    aim = item(3);
+    CHECK(!seen());
+    aim = item(1);
+    for (const auto& [is, game] : {std::pair{int{tomb::TR1_DOUBLE}, 1}, {int{tomb::TR3_SOPHIA}, 3}, {int{tomb::TR3_TONY}, 3}}) {
+        object(is)[tomb::OBJECT_FLAGS] = 3;
+        kind(1) = static_cast<int16_t>(is);
+        CHECK(seen() == (g_number != game));
+        nobody();
+        aim = item(1);
+    }
+    kind(1) = KIND;
+    // Behind her; near and tall; switched off; between levels.
+    CHECK(seen());
+    look({1536, -1000, 5632, 0, -0x4000, 0});
+    CHECK(!seen());
+    look({4 * 1024, -100, 5632, 0, 0x4000, 0});
+    for (const int h : {480, 1080, 2160}) {
+        g_h = h;
+        CHECK(seen() && r.y >= 0 && r.y + r.h < h / 4 && std::abs(r.x + r.w / 2 - h * 8 / 9) <= 1 && r.h == 6 * h / 240);
+    }
+    g_h = 1080;
+    const TrmlRect high = r;
+    tick();
+    points(1) -= 1;                                  // (its number is still above it)
+    tick();
+    TrmlRect number;
+    bool any = false;
+    for (int i = 0; i < 12; ++i)
+        if (placed("hit_" + std::to_string(i), number)) any = number.y >= 27 + 36;
+    CHECK(any && placed("target", r) && r.y == 27 && high.y == 54);
+    look({1536, -1000, 5632, 0, 0x4000, 0});
+    g_rows.at("target_bar").value = 0;
+    CHECK(!seen());
+    g_rows.at("target_bar").value = 1;
+    CHECK(seen());
+    mem<uint8_t*>(G->world.lara_item) = nullptr;
+    CHECK(!seen());
+    mem<uint8_t*>(G->world.lara_item) = item(0);
+
+    // What it loses rises from above the bar, not over it.
+    int without_bar = 0;
+    for (const bool bar : {false, true}) {
+        level();
+        mem<int32_t>(G->level_timer) += 1000;
+        tick();
+        aim = item(1);
+        g_rows.at("target_bar").value = bar;
+        CHECK(seen() == bar);
+        tick();
+        points(1) -= 7;
+        tick();
+        CHECK(seen() == bar);
+        for (int i = 0; i < 12; ++i)
+            if (placed("hit_" + std::to_string(i), number)) {
+                if (!bar) without_bar = number.y;
+                else CHECK(std::abs(without_bar - number.y - 36) <= 4 && number.y + number.h <= r.y + 1);
+            }
+        CHECK(without_bar);
+    }
+    Sleep(150);
+    picture(0);
+    to_look_at("target.bmp");
+    aim = nullptr;
+}
+
 static void on_the_game(const wchar_t* file) {
     P = &PLACES[g_number - 1];
     G = &tomb::game(uint32_t(1) << (g_number - 1));
@@ -782,10 +960,11 @@ static void on_the_game(const wchar_t* file) {
     CHECK(g_rows.count("time_" + std::to_string(G->levels)) == 1 && !g_rows.count("time_" + std::to_string(G->levels + 1)));
     CHECK(g_rows.at("times").row.kind == TRML_PAGE);   // the best times are on a page of their own, and nothing else is
     for (const auto& [id, r] : g_rows) CHECK(!!(r.row.flags & TRML_ON_PAGE) == (id.rfind("time_", 0) == 0));
-    CHECK(g_tick && g_rows.at("bar_values").value == 1 && g_rows.at("damage").value == 1 && g_views.size() == 1 + bars::ALL + 12);
+    CHECK(g_tick && g_rows.at("bar_values").value == 1 && g_rows.at("damage").value == 1 && g_rows.at("target_bar").value == 1 && g_views.size() == 1 + bars::ALL + 1 + 12);
     best_times();
     on_the_bars();
     on_the_enemies();
+    on_the_target();
     mem<uint8_t*>(G->world.lara_item) = nullptr;
     on_the_screen();
     if (g_failed) printf("%s\n", g_log.c_str());
