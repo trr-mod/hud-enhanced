@@ -1,10 +1,10 @@
 # HUD Enchanted
 
 Più informazioni sullo schermo mentre giochi, ognuna da accendere e spegnere: il cronometro del livello con il tuo tempo migliore, i segreti,
-le uccisioni e gli oggetti raccolti, i dati tecnici (velocità, posizione, animazione, FPS...), i numeri sulle barre, la salute del nemico a cui
+le uccisioni, gli oggetti e i cristalli raccolti, i dati tecnici (velocità, posizione, animazione, FPS...), i numeri sulle barre, la salute del nemico a cui
 Lara mira e i danni sopra i nemici. È una mod per TR Mod Loader e **Tomb Raider I-III Remastered**.
 
-Versione 0.6.
+Versione 0.7.
 
 ## Giochi
 
@@ -54,6 +54,7 @@ Con F11, alla pagina "HUD Enchanted", dalla schermata del titolo o mentre giochi
 | Informazioni sul livello | |
 |---|---|
 | Segreti, Uccisioni, Oggetti | una voce ciascuno: quanti ne hai trovati, su quanti ce ne sono nel livello |
+| Cristalli | lo stesso per i cristalli da raccogliere. Solo nel III: negli altri giochi la voce non c'è |
 
 | Dati tecnici | |
 |---|---|
@@ -78,7 +79,7 @@ sezioni: il menu avvisa che è già usato, ma funziona per tutte, e ognuna passa
 Mostra il tempo del livello, lo stesso che il gioco conta per le statistiche. Come le informazioni sul livello si vede in tutti i livelli, non
 nella casa di Lara; i dati tecnici ci sono anche lì.
 
-### Segreti, uccisioni, oggetti
+### Segreti, uccisioni, oggetti, cristalli
 
 Una riga ciascuno, con `trovati / totale`. Quando una è completa i numeri cambiano colore. Una riga manca se nel livello non c'è nulla da
 contare, per esempio i segreti in Caverna del Meteorite.
@@ -92,6 +93,10 @@ fatte da Lara con le armi, ma il gioco non dice quanti nemici ci sono. Il totale
   le guardie con il lanciafiamme delle Miniere della RX-Tech. Se Lara ne uccide uno conta sia tra le uccisioni sia nel totale; quelli del III entrano nel totale
   già quando li ferisce;
 - non conta Sophia nel III, che le armi non uccidono.
+
+I cristalli ci sono solo nel III, da 2 a 11 per livello; in Caverna del Meteorite e nei livelli bonus non ce ne sono, e la riga manca. Quelli trovati
+sono quelli delle statistiche del gioco, che però non dice il totale. Lo calcola la mod: quelli già presi più quelli ancora nel livello. I cristalli
+che salvano la partita nel I, in Nuova partita +, non sono contati.
 
 ### Dati tecnici
 

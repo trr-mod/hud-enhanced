@@ -4,7 +4,7 @@
 
 namespace counters {
 
-constexpr int MOST = 3;
+constexpr int MOST = 4;
 struct Line {
     const char* name = "";                        // in English
     int have = 0, of = 0;

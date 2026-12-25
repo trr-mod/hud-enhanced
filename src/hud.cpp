@@ -17,7 +17,7 @@
 #include "technical.h"
 #include "values.h"
 
-TRML_MOD("hud", "HUD Enchanted", "0.6", "TR Mod Loader", TRML_GAME_TR1 | TRML_GAME_TR2 | TRML_GAME_TR3)
+TRML_MOD("hud", "HUD Enchanted", "0.7", "TR Mod Loader", TRML_GAME_TR1 | TRML_GAME_TR2 | TRML_GAME_TR3)
 
 bool mod_init(trml::Mod& mod) {
     tomb::now = &tomb::game(trml::game());

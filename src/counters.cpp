@@ -91,6 +91,13 @@ int still_to_kill(const uint8_t* lara, int level) {
     return n;
 }
 
+// III: the crystals still there. Those taken are in no room any more; a few are hidden until something sets them off, which in each level is there.
+int crystals_left() {
+    int n = 0;
+    items::each([&](int, uint8_t* item) { n += tomb::field<int16_t>(item, tomb::ITEM_OBJECT) == tomb::TR3_CRYSTAL; });
+    return n;
+}
+
 int secrets_of(int level) {
     const uint32_t of = tomb::now->counts.secrets_of;
     return tomb::now->index == 0 ? (&tomb::at<const int8_t>(of))[level] : tomb::now->index == 1 ? tomb::at<const uint16_t>(of) : (&tomb::at<const int16_t>(of))[level];
@@ -113,6 +120,9 @@ void counters::init(trml::Mod& mod) {
     on[1] = mod.toggle("kills", "Kills", true,
                        {.desc = "How many enemies Lara has killed, out of all there are in the level. The game does not say how many: they are those killed and those still alive."});
     on[2] = mod.toggle("items", "Items", true, {.desc = FOUND});
+    if (tomb::now->counts.crystals)
+        on[3] = mod.toggle("crystals", "Crystals", true,
+                           {.desc = "How many you have found, out of all there are in the level. The game does not say how many: they are those found and those still there."});
 }
 
 void counters::tick(int phase) {
@@ -124,10 +134,11 @@ void counters::tick(int phase) {
     if (level < 1 || level > tomb::now->levels) return;
     if (level != known) read_triggers();
     known = level;
-    const int kills = tomb::at<const int32_t>(c.kills);
+    const int kills = tomb::at<const int32_t>(c.kills), crystals = c.crystals ? tomb::at<const int32_t>(c.crystals) : 0;
     const Line now[MOST] = {{"Secrets", std::popcount(tomb::at<const uint16_t>(c.secrets)), secrets_of(level)},
                             {"Kills", kills, kills + still_to_kill(lara, level)},
-                            {"Items", tomb::at<const uint8_t>(c.pickups), (&tomb::at<const int8_t>(c.pickups_of))[level]}};
+                            {"Items", tomb::at<const uint8_t>(c.pickups), (&tomb::at<const int8_t>(c.pickups_of))[level]},
+                            {"Crystals", crystals, c.crystals ? crystals + crystals_left() : 0}};
     const std::lock_guard hold(g_lock);
     g_now.level = level;
     std::copy(std::begin(now), std::end(now), g_now.lines);

@@ -125,7 +125,7 @@ static const std::string& listed(int level) { return g_rows.at("time_" + std::to
 // The sections at the edge of the screen, from top to bottom: their views, their rows for where they are, those for what is in them.
 enum { CLOCK, LEVEL, TECHNICAL, SECTIONS };
 static constexpr const char *VIEWS[] = {"clock", "level", "technical"}, *WHERE[] = {"info_at", "level_at", "tech_at"};
-static const std::vector<const char*> PARTS[] = {{"clock", "pb"}, {"secrets", "kills", "items"}, {"speed", "speed_up", "position", "angle", "room", "animation", "fps"}};
+static std::vector<const char*> PARTS[] = {{"clock", "pb"}, {"secrets", "kills", "items" /* and "crystals" in III */}, {"speed", "speed_up", "position", "angle", "room", "animation", "fps"}};
 static void put(int section, int at) { g_rows.at(WHERE[section]).value = at - 1; }   // 1: top left ... 6: bottom right, as they are listed
 static void put_at(int at) { for (int s = 0; s < SECTIONS; ++s) put(s, at); }
 static void show(int section, unsigned mix) { for (size_t i = 0; i < PARTS[section].size(); ++i) g_rows.at(PARTS[section][i]).value = mix >> i & 1; }
@@ -1158,6 +1158,7 @@ static void to_show() {
     mem<uint16_t>(G->counts.secrets) = 0b101;
     mem<uint8_t>(G->counts.pickups) = 4;
     mem<uint32_t>(G->counts.kills) = 113;
+    if (G->counts.crystals) mem<int32_t>(G->counts.crystals) = 3, kind(3) = tomb::TR3_CRYSTAL;
     mem<int32_t>(G->level_timer) = (1 * 3600 + 12 * 60 + 34) * 30 + 15;
     static uint8_t anims[300 * tomb::ANIM_STRIDE];
     mem<uint8_t*>(G->world.anims) = anims;
@@ -1385,6 +1386,7 @@ static void on_the_counters() {
     mem<uint16_t>(c.secrets) = 0b101;
     mem<uint8_t>(c.pickups) = 4;
     mem<uint32_t>(c.kills) = 3;
+    if (c.crystals) mem<int32_t>(c.crystals) = 0;
     show(LEVEL, ~0u);
     number = 5;
     CHECK(counters::lines(number, l) == 0);          // (not counted yet)
@@ -1468,6 +1470,33 @@ static void on_the_counters() {
         mem<uint16_t>(c.secrets) = 0b101;
         number = 2;
     }
+    // The crystals of III, those left and those taken, which are in no room. In I and II whatever has their number is something else, and so
+    // are the ones that save the game in I (83).
+    CHECK(g_rows.count("crystals") == (g_number == 3) && count() == 3);
+    for (const int n : {4, 5, 6}) put(n, 2.5, 3.5, n == 6 && g_number == 1 ? 83 : tomb::TR3_CRYSTAL, 0);
+    listed_items({3, 0, 1, 2, 4, 5, 6});
+    if (g_number != 3) {
+        CHECK(count() == 3);
+    } else {
+        int32_t& taken = mem<int32_t>(c.crystals);
+        CHECK(taken == 0 && count() == 4 && is(3, "Crystals", 0, 3));
+        taken = 1;
+        listed_items({3, 0, 1, 2, 4, 6});
+        CHECK(count() == 4 && is(3, "Crystals", 1, 3) && kills() == -1);
+        g_rows.at("crystals").value = 0;
+        CHECK(count() == 3 && is(2, "Items", 4, ITEMS_THERE[g_number - 1]));
+        g_rows.at("crystals").value = 1;
+        uint16_t& hidden = tomb::field<uint16_t>(item(4), tomb::ITEM_FLAGS);
+        hidden = tomb::ITEM_INVISIBLE;               // (it is there as soon as something sets it off)
+        CHECK(count() == 4 && is(3, "Crystals", 1, 3));
+        hidden = 0;
+        taken = 3;                                   // all of them
+        listed_items({3, 0, 1, 2});
+        CHECK(count() == 4 && is(3, "Crystals", 3, 3));
+        taken = 0;                                   // a level without them
+        CHECK(count() == 3);
+    }
+    listed_items({3, 0, 1, 2});
     // At home, between levels: nothing is counted. Another level: not the numbers of the one before.
     CHECK(count() == 3);
     number = 0;
@@ -1653,14 +1682,15 @@ static void on_the_game(const wchar_t* file, bool screen) {
     const Changed changed[2][3] = {{{{"clock_moves", 0}, {"clock_on", 1}, {"info_at", 4}}, {{"clock_on", 1}, {"info_at", 2}, {"pb", 1}, {"bars_on", 1}}, {{"clock_moves", 0}, {"pb", 1}, {"bars_on", 1}}},
                                    {{}, {}, {{"bars_on", 1}, {"level_on", 1}, {"level_at", 4}}}};
     for (const auto& [id, value] : changed[screen][g_number - 1]) first.at(id) = value;
+    if (g_number == 3) first["crystals"] = 1, PARTS[LEVEL].push_back("crystals");
     for (const auto& [id, value] : first) {
         if (begins(id.c_str()) != value) printf("%s begins as %d\n", id.c_str(), begins(id.c_str()));
         CHECK(begins(id.c_str()) == value);
     }
     for (const char* id : {"clock_on", "level_on", "tech_on", "bars_on"}) g_rows.at(id).value = 1;   // (from here on all sections are there, and are empty)
     show_all(0);
-    CHECK(g_page == "clock_moves [Clock] clock_on info_at clock_key clock pb times [Level information] level_on level_at level_key secrets kills items "
-                    "[Technical data] tech_on tech_at tech_key speed speed_up position angle room animation fps "
+    CHECK(g_page == "clock_moves [Clock] clock_on info_at clock_key clock pb times [Level information] level_on level_at level_key secrets kills items " +
+                    std::string(g_number == 3 ? "crystals " : "") + "[Technical data] tech_on tech_at tech_key speed speed_up position angle room animation fps "
                     "[Bars and enemies] bars_on bars_key bar_values target_bar damage");
     CHECK(g_rows.at("times").row.kind == TRML_PAGE);   // the best times are on a page of their own, and nothing else is
     for (const auto& [id, r] : g_rows) CHECK(!!(r.row.flags & TRML_ON_PAGE) == (id.rfind("time_", 0) == 0));

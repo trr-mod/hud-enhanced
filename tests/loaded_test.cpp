@@ -64,6 +64,7 @@ int wmain(int argc, wchar_t** argv) {
     const std::string kept = text_of("mods/hud.ini");
     for (const char* line : {"info_at=2", "level_at=0", "tech_at=2", "\nclock=1", "pb=0", "clock_moves=1", "secrets=1", "kills=1", "items=1", "\nspeed=1", "\nfps=0", "clock_on=1", "clock_key=none",
                              "level_on=0", "tech_on=0", "bars_on=0", "bars_key=none"}) CHECK(kept.find(line) != std::string::npos);
+    CHECK((kept.find("crystals=1") != std::string::npos) == (n == L"3"));   // (the others have none to collect)
     CHECK(text_of("mods/levels/times.txt") == times && GetFileAttributesW(L"mods\\hud\\times.txt") == INVALID_FILE_ATTRIBUTES);
     if (g_failed) printf("%s\n%s\n", log.c_str(), kept.c_str());
     const int code = finish();
