@@ -1,19 +1,19 @@
 # HUD Enhanced
 
 More to see on the screen while you play **Tomb Raider I-III Remastered**: a clock with your best times, secrets, kills and items, numbers on the
-bars, damage numbers and technical data. You choose what to show and where. A mod for [TR Mod Loader](../../../tr-mod-loader).
+bars, damage numbers and technical data. You choose what to show and where. A mod for [TR Mod Loader](https://github.com/trr-mod/loader).
 
 <p align="center"><img src="docs/sections.png" width="800" alt="Clock, counters and technical data in the three games, with the new and with the classic graphics"></p>
 
 Version 1.0.0. For the Steam build 25209630 of the game, on Windows.
 
-**[Download](../../releases/latest)** · [Install](#install) · [What you can show](#what-you-can-show) · [Where it goes](#where-it-goes) · [In detail](#in-detail)
+**[Download](https://github.com/trr-mod/hud-enhanced/releases/latest)** · [Install](#install) · [What you can show](#what-you-can-show) · [Where it goes](#where-it-goes) · [In detail](#in-detail)
 
 ## Install
 
-You need [TR Mod Loader](../../../tr-mod-loader) **1.0.0 or later** first. Then, with the game closed:
+You need [TR Mod Loader](https://github.com/trr-mod/loader) **1.0.0 or later** first. Then, with the game closed:
 
-1. Download the zip from [Releases](../../releases/latest) and extract it anywhere but in the game's folder.
+1. Download the zip from [Releases](https://github.com/trr-mod/hud-enhanced/releases/latest) and extract it anywhere but in the game's folder.
 2. Copy what is in `dist\1` into the game's folder `1` for Tomb Raider I, `dist\2` into `2` for II, `dist\3` into `3` for III. `hud.dll` ends up
    in `mods`.
 3. Start the game, press F11, open **Loader and mods** and switch on `hud.dll`.
@@ -26,7 +26,8 @@ You need [TR Mod Loader](../../../tr-mod-loader) **1.0.0 or later** first. Then,
 
 ### Clock
 
-The time of the level, the same the game counts for its statistics, and your best time (PB, off at first). *View PB* opens the list of your best times, level by
+The time of the level, the same the game counts for its statistics, and your best time (PB, off at first). *View PB* opens the list of your
+best times, level by
 level.
 
 ### Level information
@@ -76,7 +77,8 @@ Everything is written with the game's own letters, and follows the new or the cl
 - The clock and the counters are in all the levels, not in Lara's home. The technical data are there too.
 - A best time counts when the game considers the level completed, also while the clock is hidden. Each level has two, one for a new game and one,
   after a `+`, for New Game+. The bonus levels, and All Hallows in III, have only the first: in the game they have no New Game+.
-- Challenges do not count, nor does a level left or started again with [Level Selector](../../../tr-mod-levels). If you load a saved game the
+- Challenges do not count, nor does a level left or started again with [Level Selector](https://github.com/trr-mod/level-selector). If you
+  load a saved game the
   time goes on from the one saved. A level skipped with a cheat counts as finished.
 - The times are in `mods\hud\times.txt`, a file for each game. To forget one, close the game and delete its line.
 
@@ -93,7 +95,7 @@ Everything is written with the game's own letters, and follows the new or the cl
   - leaves out those who do not attack first (the monks of II; in III the soldiers of Crash Site, the prisoners and, outside New Game+, the guards
     with flamethrowers of RX-Tech Mines), until Lara turns on them;
   - leaves out Sophia in III, whom weapons do not kill.
-- The crystals are only in III, from 2 to 11 a level; there are none in Meteorite Cavern and in the bonus levels.
+- The crystals are only in III, from 2 to 11 a level; there are none in Meteorite Cavern, at Lara's Home and in the bonus levels.
 
 </details>
 
@@ -151,10 +153,15 @@ All you need is PowerShell 7.
     .\build.ps1          # makes hud.dll in dist\1\mods, dist\2\mods and dist\3\mods
     .\build.ps1 -Test    # makes it and runs the tests
 
-The compiler is the one of `tr-mod-loader`, if that repository is in the folder beside this one and already has it. Otherwise it is downloaded
-into `.toolchain\` (about 180 MB, 700 on disk). It installs nothing: to get rid of it, delete the folder.
+The first time, the compiler is downloaded into `.toolchain\` (about 180 MB, 700 on disk). It installs nothing: to get rid of it, delete the folder.
 
-The tests play every level on the code of a copy of the three games that is never started, and leave in `build\run-...` the pictures of what the mod draws. The game's folder is only read. What needs the game, or `tr-mod-loader` built beside this repository, is skipped if it is not there.
+The loader's repository is not needed to build. If it is beside this one, in a folder called exactly `tr-mod-loader`, its compiler is used when it
+already has it, and once it is built the tests that need it run too:
+
+    git clone https://github.com/trr-mod/loader tr-mod-loader
+
+The tests play every level on the code of a copy of the three games that is never started, and leave in `build\run-...` the pictures of what
+the mod draws. The game's folder is only read. What needs the game is skipped if it is not there.
 
 `sdk\` is a copy of the loader's. To update it, with the two repositories side by side: `.\tools\update-sdk.ps1`. A mod built with a newer SDK than
 the loader installed does not start, and the menu says so.
