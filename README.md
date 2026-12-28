@@ -1,259 +1,218 @@
 # HUD Enchanted
 
-Più informazioni sullo schermo mentre giochi, ognuna da accendere e spegnere: il cronometro del livello con il tuo tempo migliore, i segreti,
-le uccisioni, gli oggetti e i cristalli raccolti, i dati tecnici (velocità, posizione, animazione, FPS...), i numeri sulle barre, la salute del nemico a cui
-Lara mira, i danni sopra i nemici e quelli subiti da Lara. È una mod per TR Mod Loader e **Tomb Raider I-III Remastered**.
+More to see on the screen while you play **Tomb Raider I-III Remastered**: a clock with your best times, secrets, kills and items, numbers on the
+bars, damage numbers and technical data. You choose what to show and where. A mod for [TR Mod Loader](../../../tr-mod-loader).
 
-Versione 0.9.
+<p align="center"><img src="docs/sections.png" width="800" alt="Clock, counters and technical data in the three games, with the new and with the classic graphics"></p>
 
-## Giochi
+Version 1.0.0. For the Steam build 25209630 of the game, on Windows.
 
-| Gioco | Cartella | Stato |
-|---|---|---|
-| Tomb Raider I | `1` | da provare nel gioco |
-| Tomb Raider II | `2` | da provare nel gioco |
-| Tomb Raider III | `3` | da provare nel gioco |
+**[Download](../../releases/latest)** · [Install](#install) · [What you can show](#what-you-can-show) · [Where it goes](#where-it-goes) · [In detail](#in-detail)
 
-## Installare
+## Install
 
-Scarica lo zip dell'ultima versione dalle [Release](../../releases/latest) ed estrailo in una cartella qualsiasi, non in quella del gioco.
+You need [TR Mod Loader](../../../tr-mod-loader) **1.0.0 or later** first. Then, with the game closed:
 
-Serve prima **TR Mod Loader 0.14.1 o successivo** (repository `tr-mod-loader`). Poi, a gioco chiuso:
+1. Download the zip from [Releases](../../releases/latest) and extract it anywhere but in the game's folder.
+2. Copy what is in `dist\1` into the game's folder `1` for Tomb Raider I, `dist\2` into `2` for II, `dist\3` into `3` for III. `hud.dll` ends up
+   in `mods`.
+3. Start the game, press F11, open **Loader and mods** and switch on `hud.dll`.
+4. Start the game again.
 
-1. copia il contenuto di `dist\1` nella cartella `1` del gioco per Tomb Raider I, quello di `dist\2` nella `2` per il II
-   e quello di `dist\3` nella `3` per il III: `hud.dll` finisce in `mods`;
-2. se usi Selezione livello (`levels.dll`), aggiornala alla versione 0.9 o successiva: fino alla 0.6 aveva un cronometro suo, e ne vedresti due;
-3. avvia il gioco, premi F11, apri "Loader e mod" e accendi `hud.dll`;
-4. riavvia il gioco.
+> [!NOTE]
+> At first every section is off. Press F11, open the page **HUD Enchanted** and switch on *Show this section* in the ones you want.
 
-All'inizio tutte le sezioni della mod sono spente: si accendono dal menu, ognuna con "Mostra questa sezione".
+## What you can show
 
-La prima volta la mod riprende da Selezione livello i tempi migliori e, se lì erano state cambiate, le scelte sul cronometro. I file di quella mod non
-vengono toccati.
+### Clock
 
-## Usare
+The time of the level, the same the game counts for its statistics, and your best time (PB, off at first). *View PB* opens the list of your best times, level by
+level.
 
-Con F11, alla pagina "HUD Enchanted", dalla schermata del titolo o mentre giochi:
+### Level information
+
+Secrets, kills and items: how many you have found, out of all there are in the level. In III also the crystals. When a line is complete, its
+colour changes.
+
+### Technical data
+
+Speed, vertical speed, position, angle, room, animation and frames per second.
+
+### Bars and enemies
+
+**Numbers on the bars**: how much is left, and the most there can be.
+
+<p align="center"><img src="docs/bars.png" width="800" alt="Numbers on Lara's health bar and on the bar above an enemy"></p>
+
+**Damage numbers** rise above an enemy each time it is hurt; the hit that kills is larger and red. **Health bar on the target**: a small bar above
+the enemy Lara aims at.
+
+<p align="center"><img src="docs/damage.gif" width="560" alt="Damage numbers rising above the health bar of a monkey in the Jungle"></p>
+
+<p align="center"><img src="docs/fight.gif" width="886" alt="Lara shoots an eagle in Tibetan Foothills, with the new and with the classic graphics side by side"></p>
+
+**Damage to Lara**: beside her health bar, how much she has just lost, in red, or got back, in green.
+
+<p align="center"><img src="docs/lara.gif" width="560" alt="What Lara has just lost, in red beside her health bar"></p>
+
+## Where it goes
+
+Each section has a switch, a place (top or bottom; left, middle or right) and, if you like, a key that shows or hides it while you play. Sections in
+the same place are one below the other. The same key can work for more than one.
+
+*Position of the information* is one choice for all three:
+
+- **Dynamic** (at first): at the edge of the screen, and it moves only while a bar or the ammo is there;
+- **Fixed**: always clear of where the bars and the ammo can appear, and it never moves.
+
+Everything is written with the game's own letters, and follows the new or the classic graphics as you change them.
+
+## In detail
+
+<details>
+<summary><b>Clock and best times</b></summary>
+
+- The clock and the counters are in all the levels, not in Lara's home. The technical data are there too.
+- A best time counts when the game considers the level completed, also while the clock is hidden. Each level has two, one for a new game and one,
+  after a `+`, for New Game+.
+- Challenges do not count, nor does a level left or started again with [Level Select](../../../tr-mod-levels). If you load a saved game the
+  time goes on from the one saved. A level skipped with a cheat counts as finished.
+- The times are in `mods\hud\times.txt`, a file for each game. To forget one, close the game and delete its line.
+
+</details>
+
+<details>
+<summary><b>Secrets, kills, items, crystals</b></summary>
+
+- A line is missing if the level has nothing to count, such as the secrets in Meteorite Cavern.
+- Secrets and items are those of the game's statistics. So are the kills: only those made by Lara with her weapons.
+- The game does not say how many enemies there are. The mod counts those killed and those still alive, so the total:
+  - goes down if an enemy dies some other way or leaves, like Pierre in I;
+  - goes up when the game adds one during the level;
+  - leaves out those who do not attack first (the monks of II; in III the soldiers of Crash Site, the prisoners and, outside New Game+, the guards
+    with flamethrowers of RX-Tech Mines), until Lara turns on them;
+  - leaves out Sophia in III, whom weapons do not kill.
+- The crystals are only in III, from 2 to 11 a level; there are none in Meteorite Cavern and in the bonus levels.
+
+</details>
+
+<details>
+<summary><b>Technical data</b></summary>
+
+The values the game uses, read 30 times a second. A block of the level is 1024 units long.
 
 | | |
 |---|---|
-| Posizione delle informazioni | dinamica o fissa, una sola scelta per cronometro, livello e dati tecnici (vedi più avanti). All'inizio è dinamica |
+| Speed | how many units Lara moved along the ground in the last step: 47 when she runs, 0 against a wall |
+| Vertical speed | the same in height: `+` up, `-` down |
+| X, Y, Z | where Lara is in the level; Y gets smaller as she goes up |
+| Angle | where she faces, in degrees: 0 towards growing Z, 90 towards growing X |
+| Room | the number of the room she is in |
+| Animation, Frame | the number of her animation, and which of its frames she is at (off at first) |
+| FPS | how many pictures the game drew in a second (off at first) |
 
-| In ogni sezione | |
+</details>
+
+<details>
+<summary><b>Bars and damage</b></summary>
+
+| Bar | Most |
 |---|---|
-| Mostra questa sezione | la accende o la nasconde tutta insieme, senza cambiare le scelte che contiene. All'inizio è spenta |
-| Dove sullo schermo | in alto o in basso, a sinistra, al centro o a destra. All'inizio i dati tecnici sono in alto a destra, le altre in alto a sinistra ("Barre e nemici" non ha questa voce) |
-| Tasto per mostrarla o nasconderla | come la prima voce, ma mentre giochi. All'inizio non c'è nessun tasto; può essere anche una combinazione, come Ctrl+H |
+| Health | 1000 |
+| Air | 1800, that is 60 seconds |
+| Sprint (III) | 120, that is 4 seconds |
+| Cold (III) | 600 |
+| Biggest enemies | the hit points of that enemy |
 
-| Cronometro | |
-|---|---|
-| Tempo del livello | il tempo del livello |
-| Tempo migliore (PB) | il tuo tempo migliore nel livello. All'inizio è spento |
-| Visualizza PB | apre l'elenco dei tempi migliori, uno per ogni livello, anche quelli bonus: prima quello in una nuova partita e, dopo un `+`, quello in Nuova partita +. Esc riporta alla pagina della mod |
+- In challenges the most is that of the challenge.
+- Hits that come nearly together, such as the pellets of the shotgun, are one number. The number is the damage of the hit, even if the enemy had
+  less left.
+- Damage shows for the enemy Lara aims at and for those she or the camera has in front of her, not behind a wall.
+- Those who do not really lose hit points have no numbers: Lara's double in I, Sophia in III and, until he changes, Tony.
+- What hurts Lara for a while, such as fire, is one number that grows. With God Mode there is none.
 
-| Informazioni sul livello | |
-|---|---|
-| Segreti, Uccisioni, Oggetti | una voce ciascuno: quanti ne hai trovati, su quanti ce ne sono nel livello |
-| Cristalli | lo stesso per i cristalli da raccogliere. Solo nel III: negli altri giochi la voce non c'è |
+If another mod already uses the place where the game draws the bars or the ammo, what depends on it is missing, and `loader.log` says so.
 
-| Dati tecnici | |
-|---|---|
-| Velocità, Velocità verticale, Posizione (X, Y, Z), Angolo, Stanza, Animazione, Frame al secondo (FPS) | una voce ciascuno; all'inizio le ultime due sono spente (vedi più avanti) |
+</details>
 
-| Barre e nemici | |
-|---|---|
-| Numeri sulle barre | su ogni barra, il valore attuale e quello massimo |
-| Barra della salute sul bersaglio | una piccola barra sopra il nemico a cui Lara mira |
-| Numeri dei danni | i punti vita che un nemico perde salgono sopra di lui |
-| Danni subiti da Lara | accanto alla sua barra della salute, quanta ne ha persa, in rosso, o recuperata, in verde |
+## Languages
 
-Le sezioni nello stesso posto stanno una sotto l'altra, nell'ordine del menu: cronometro, livello, dati
-tecnici. Dentro una sezione ogni informazione si può vedere anche da sola, e una sezione con tutto spento non occupa posto. Chi aggiorna ritrova le
-scelte che aveva cambiato; quelle mai toccate seguono i valori iniziali, quindi una sezione che prima c'era sempre può essere da accendere.
+The mod speaks the 20 languages of the game and follows the one chosen there. The translations have not been reviewed by native speakers yet:
+corrections are welcome.
 
-Il tasto di una sezione mostra o nasconde solo quello che lì è acceso: se è tutto spento non si vede niente. Quando una
-sezione è nascosta, quelle nello stesso posto ne prendono lo spazio. La scelta resta anche al prossimo avvio. Lo stesso tasto può servire per più
-sezioni: il menu avvisa che è già usato, ma funziona per tutte, e ognuna passa da visibile a nascosta o viceversa.
+## For developers
 
-### Aspetto
+<details>
+<summary><b>Building</b></summary>
 
-Testi e numeri sono scritti con le lettere del gioco e seguono la grafica in uso: con quella classica sono quelle a pixel, con quella nuova quelle
-ridisegnate. Se cambi grafica mentre giochi cambiano subito. Sono dorate nel I, verdi nel II e bianche nel III; i nomi sono un po' più scuri dei valori,
-e i numeri sulle barre più chiari, per leggerli su qualsiasi colore. Anche la barra sul bersaglio cambia con la grafica.
+All you need is PowerShell 7.
 
-La mod legge le lettere dalla cartella `TEX` del gioco e non ne contiene una copia: se lì hai messo caratteri diversi, nello stesso formato, usa quelli.
-Quando non può leggerli usa un carattere di Windows, e così per le parole con un segno che i caratteri del gioco non hanno ("帧" in cinese).
+    .\build.ps1          # makes hud.dll in dist\1\mods, dist\2\mods and dist\3\mods
+    .\build.ps1 -Test    # makes it and runs the tests
 
-### Cronometro
+The compiler is the one of `tr-mod-loader`, if that repository is in the folder beside this one and already has it. Otherwise it is downloaded
+into `.toolchain\` (about 180 MB, 700 on disk). It installs nothing: to get rid of it, delete the folder.
 
-Mostra il tempo del livello, lo stesso che il gioco conta per le statistiche. Come le informazioni sul livello si vede in tutti i livelli, non
-nella casa di Lara; i dati tecnici ci sono anche lì.
+The tests play every level on the code of a copy of the three games that is never started, and leave in `build\run-...` the pictures of what the mod draws. The game's folder is only read. What needs the game, or `tr-mod-loader` built beside this repository, is skipped if it is not there.
 
-### Segreti, uccisioni, oggetti, cristalli
+`sdk\` is a copy of the loader's. To update it, with the two repositories side by side: `.\tools\update-sdk.ps1`. A mod built with a newer SDK than
+the loader installed does not start, and the menu says so.
 
-Una riga ciascuno, con `trovati / totale`. Quando una è completa i numeri cambiano colore. Una riga manca se nel livello non c'è nulla da
-contare, per esempio i segreti in Caverna del Meteorite.
+</details>
 
-Segreti e oggetti, con i loro totali, sono quelli delle statistiche del gioco. Anche le uccisioni sono quelle delle statistiche, cioè solo quelle
-fatte da Lara con le armi, ma il gioco non dice quanti nemici ci sono. Il totale lo calcola la mod: i nemici già uccisi più quelli ancora vivi. Perciò:
+<details>
+<summary><b>Translations</b></summary>
 
-- scende di uno se un nemico muore senza le armi di Lara (una trappola, un altro nemico) o se ne va, come Pierre nel I;
-- sale quando il gioco crea un nemico durante il livello, o ne fa arrivare uno che nel livello c'è ma che nessun meccanismo richiama;
-- non conta chi non attacca Lara per primo: i monaci del II e, nel III, i soldati del Luogo dello Schianto, i prigionieri e, fuori da Nuova partita +,
-  le guardie con il lanciafiamme delle Miniere della RX-Tech. Se Lara ne uccide uno conta sia tra le uccisioni sia nel totale; quelli del III entrano nel totale
-  già quando li ferisce;
-- non conta Sophia nel III, che le armi non uccidono.
+The texts are in English in the code; the translations are in `lang\`, a file for each language with lines `English = translation`. They are put into
+the DLL when building, and `build.ps1` checks that they match the code.
 
-I cristalli ci sono solo nel III, da 2 a 11 per livello; in Caverna del Meteorite e nei livelli bonus non ce ne sono, e la riga manca. Quelli trovati
-sono quelli delle statistiche del gioco, che però non dice il totale. Lo calcola la mod: quelli già presi più quelli ancora nel livello. I cristalli
-che salvano la partita nel I, in Nuova partita +, non sono contati.
+</details>
 
-### Dati tecnici
+<details>
+<summary><b>Publishing a version</b></summary>
 
-Sono i valori che usa il gioco, letti 30 volte al secondo, cioè a ogni suo passo. Un blocco del livello è lungo 1024 unità.
+1. Change the version in `src\hud.cpp` (`TRML_MOD`), in `src\hud.rc` (twice) and in this README ("Version ..."). If they differ, `build.ps1`
+   stops and says so.
+2. Try it with `.\build.ps1 -Test` and in the game: GitHub does not have the game, so there the tests that need it are skipped.
+3. Commit, and push to `main`.
 
-| Dato | Che cos'è |
-|---|---|
-| Velocità | di quante unità si è spostata Lara sul piano nell'ultimo passo: 47 quando corre, 0 se spinge contro un muro anche se l'animazione continua |
-| Velocità verticale | lo stesso in altezza: con il `+` sale, con il `-` scende |
-| X, Y, Z | dov'è Lara nel livello. Come nel gioco la Y diminuisce quando sale |
-| Angolo | la direzione in cui è girata, in gradi: 0 verso la Z che cresce, 90 verso la X che cresce |
-| Stanza | il numero della stanza del livello in cui si trova |
-| Animazione, Frame | il numero dell'animazione di Lara, e a quale dei suoi frame è arrivata: `5 / 22` è il quinto di 22 |
-| FPS | quante immagini ha disegnato il gioco in un secondo, contate ogni mezzo secondo |
+GitHub then builds it, runs the other tests and publishes the version on the Releases page, with the tag `v<version>`, the zip of `dist` and the
+commits since the last version. A push that does not change the version publishes nothing. `.\tools\package.ps1` makes the same zip here, in `build\`.
 
-Quando Lara viene messa altrove (un salvataggio, un trucco) quel passo non conta come velocità. Gli FPS si contano nel punto in cui il gioco
-disegna le munizioni: se lo occupa un'altra mod la loro riga manca, e `loader.log` lo dice.
+</details>
 
-### Posizione delle informazioni
-
-Le tre sezioni non coprono le barre del gioco (salute, aria, scatto, freddo, e in basso al centro quella dei nemici più forti) né il numero
-delle munizioni. Quelle nello stesso posto si muovono insieme. La posizione può essere:
-
-- **fissa**: lascia sempre libero il posto delle barre e delle munizioni, anche quando non ci sono, e non si muove mai. In alto a
-  destra è subito sotto le barre, a sinistra del numero delle munizioni;
-- **dinamica**: è al bordo dello schermo e si sposta solo quanto serve, finché c'è una barra o il numero delle munizioni; quando spariscono torna
-  al suo posto dopo poco più di mezzo secondo. Se un'altra mod occupa il punto in cui il gioco disegna le barre resta come quella fissa, e
-  `loader.log` lo dice.
-
-Nel III con la grafica classica le munizioni sono in basso a destra: se lì ci sono tante righe da arrivarci, la posizione fissa è a sinistra delle
-munizioni e quella dinamica sale sopra di loro quando compaiono.
-
-I numeri sulle barre, la barra sul bersaglio e i danni, anche quelli subiti da Lara, non dipendono da questa scelta: seguono le barre e i nemici.
-
-### Numeri sulle barre
-
-Al centro di ogni barra che il gioco mostra c'è `attuale / massimo`, con i valori che usa il gioco:
-
-| Barra | Massimo |
-|---|---|
-| salute | 1000 |
-| aria | 1800, cioè 60 secondi |
-| scatto (III) | 120, cioè 4 secondi |
-| freddo (III) | 600 |
-| nemici più forti | i punti vita di quel nemico |
-
-Nelle sfide i massimi sono quelli della sfida. I numeri compaiono e spariscono con la barra. Se un'altra mod occupa il punto in cui il gioco
-disegna le barre non si vedono, e `loader.log` lo dice.
-
-### Barra della salute sul bersaglio
-
-Sopra la testa del nemico a cui mirano le armi di Lara c'è una piccola barra rossa con la salute che gli resta, disegnata come quella che il gioco
-ha per i nemici più forti, classica o nuova. Vale per tutti i nemici, anche quelli che hanno già la barra grande in basso. Se i numeri sulle barre sono accesi, ha anche `attuale / massimo`.
-
-Quando Lara smette di mirare, o il nemico muore, la barra svanisce in poco più di mezzo secondo; se Lara cambia bersaglio passa subito al
-nuovo. Come i numeri dei danni, non c'è per chi non perde davvero punti vita, e non si vede se un'altra mod occupa il punto in cui il gioco
-disegna le barre.
-
-### Numeri dei danni
-
-Ogni volta che un nemico è colpito, da Lara, da una trappola o da un altro nemico, il numero dei punti vita che ha perso sale sopra di lui
-e svanisce in circa un secondo. Quello del colpo che uccide è più grande e rosso.
-
-- I colpi quasi insieme, come i pallini del fucile o una raffica, sono un numero solo.
-- Il numero è il danno del colpo, anche se al nemico restava meno. Se il nemico esplode è invece quanto gli restava.
-- Si vede solo per il nemico a cui Lara mira e per quelli che lei o l'inquadratura hanno davanti, non per chi combatte dietro un muro.
-- Chi per il gioco non perde davvero punti vita non ha numeri: nel I il doppio di Lara, nel III Sophia e, finché non si trasforma, Tony.
-
-### Danni subiti da Lara
-
-A sinistra della barra della salute di Lara compare di quanto è cambiata: in rosso, con il `-`, quella che ha perso; in verde, con il `+`, quella che ha
-recuperato con un medikit, un cristallo del III o in qualsiasi altro modo. Il numero svanisce in meno di due secondi.
-
-- Un nuovo numero prende il posto accanto alla barra e quelli di prima scendono; se ne vedono al massimo quattro.
-- Ciò che la ferisce un po' alla volta, come il fuoco, l'acqua quando finisce l'aria o una raffica, è un numero solo che cresce finché dura.
-- Il numero è quanto è scesa o salita la barra. Un medikit usato con 700 punti su 1000 è quindi `+300`, e il colpo che la uccide è quanto le restava: è più grande.
-- Un salvataggio caricato o un altro livello non sono né danni né cure. Con God Mode della mod dei trucchi non c'è nessun numero, perché la salute non scende.
-
-Come gli altri numeri non si vedono se un'altra mod occupa il punto in cui il gioco disegna le barre. Su uno schermo 4:3 possono toccare i dati
-tecnici, se sono in alto al centro.
-
-### Tempi migliori
-
-Un tempo conta quando il gioco considera completato il livello, anche con il cronometro o il PB nascosti. Se dopo il livello c'è un filmato, è alla
-fine di quello. Ogni livello ne ha due, uno per la nuova partita e uno per la Nuova partita +; i livelli dove la Nuova partita + non esiste
-ne hanno uno solo. Sullo schermo c'è quello del tipo di partita che stai giocando.
-
-Non contano le sfide, né un livello lasciato o ricominciato con Selezione livello. Se carichi un salvataggio, il tempo riparte da quello del
-salvataggio, come nelle statistiche. Anche un livello saltato con un trucco conta come finito.
-
-I tempi sono in `mods\hud\times.txt`, un file per ogni gioco: il numero del livello, seguito da `+` per la Nuova partita +, e il tempo. Per
-dimenticarne uno, a gioco chiuso, cancella la sua riga. Finché quel file non c'è, cioè fino al primo tempo nuovo, valgono quelli in
-`mods\levels\times.txt`.
-
-## Lingue
-
-Nel codice i testi sono in inglese; le traduzioni sono in `lang\`, un file per lingua con righe `inglese = traduzione`, per
-tutte le lingue del gioco. Il loader li mostra nella lingua del gioco. I nomi dei livelli sono quelli ufficiali. `build.ps1` controlla che i testi corrispondano al codice.
-
-## Compilare
-
-Serve solo PowerShell 7.
-
-    .\build.ps1          # crea hud.dll in dist\1\mods, dist\2\mods e dist\3\mods
-    .\build.ps1 -Test    # la crea ed esegue le prove
-
-Il compilatore è quello di `tr-mod-loader`, se quella repository è nella cartella accanto e l'ha già scaricato; altrimenti
-viene scaricato in `.toolchain\` (circa 180 MB, 700 su disco). Non installa nulla: per toglierlo basta cancellare la cartella.
-
-Le prove usano il codice di una copia dei tre giochi che non vengono avviati (il gioco vero e proprio è simulato): finiscono ogni livello e, in
-un piccolo livello fatto apposta, controllano i numeri sulle barre, la barra sul bersaglio, i danni dei nemici e di Lara, i contatori, i dati tecnici e le sezioni in ogni
-posto dello schermo, con le due grafiche e in tutte le lingue; la barra dei nemici è confrontata con quella che disegna il codice del gioco. Poi caricano la mod nel loader compilato, da sola e insieme alle altre mod che trovano compilate nelle cartelle accanto. Servono il gioco (la sua cartella viene solo letta) e `tr-mod-loader` compilato;
-se manca qualcosa viene saltato. In `build\run-...` restano le immagini di quello che la mod disegna.
-
-`sdk\` è una copia di quella del loader. Per aggiornarla, con le due repository affiancate: `.\tools\update-sdk.ps1`. Una mod
-compilata con un SDK più nuovo del loader installato non parte, e il menu lo dice.
-
-### Aggiungere un'informazione
-
-Un dato in più in una sezione è una riga nel suo file (`clock.cpp`, `counters.cpp`, `technical.cpp`): la voce nel menu e il testo. Una sezione in più è
-un file come quelli, con `panel::section` e il suo nome in `sections.h`: del posto, delle barre e del disegno si occupa `panel.cpp`, dell'interruttore
-e del tasto `sections.cpp`. Il resto (`damage.cpp`, `health.cpp`, `target.cpp`...) aggiunge
-le sue voci e la sua vista; `hud.cpp` chiama tutti. Si scrive con `text.h`, che prende le lettere del gioco da `font.h` (e quelle nuove, compresse, da `bc7.h`);
-la barra dei nemici è in `enemy_bar.h`. Dove il gioco disegna barre e munizioni lo dice `bars.h`, dove cade sullo schermo un punto
-del livello `scene.h`, chi e che cosa c'è nel livello `items.h`, quando un livello è finito `finish.h`, che cosa era stato scelto nelle versioni
-precedenti `kept.h`; gli indirizzi nei tre giochi sono in `games.h`.
-
-## Pubblicare una versione
-
-1. Cambia la versione in `src\hud.cpp` (`TRML_MOD`), in `src\hud.rc` (due volte) e in questo README ("Versione ..."): se non coincidono, `build.ps1` si ferma e lo dice.
-2. Prova con `.\build.ps1 -Test` e nel gioco: su GitHub il gioco non c'è, e le prove che ne hanno bisogno vengono saltate.
-3. Fai il commit e il push su `main`.
-
-GitHub compila, esegue le altre prove e pubblica la versione tra le [Release](../../releases), con il tag `v<versione>`, lo zip di
-`dist` e l'elenco dei commit dalla versione precedente. Un push che non cambia la versione non pubblica nulla. Il lavoro è in
-[release.yml](.github/workflows/release.yml); lo stesso zip si fa qui con `.\tools\package.ps1`, che lo mette in `build\`.
-
-## Cartelle
+<details>
+<summary><b>Folders</b></summary>
 
 | | |
 |---|---|
-| `src` | la mod |
-| `lang` | le traduzioni |
-| `sdk` | l'interfaccia con il loader |
-| `tests` | le prove |
-| `tools` | il compilatore, il controllo delle traduzioni, la versione e lo zip, `update-sdk.ps1` |
+| `src` | the mod; the addresses of the games are in `games.h` |
+| `lang` | the translations |
+| `sdk` | the interface with the loader |
+| `tests` | the tests |
+| `tools` | the compiler, the check of the translations, the version and the zip, `update-sdk.ps1` |
+| `docs` | the pictures of this page |
 
-## Licenza
+</details>
 
-Da scegliere. I file di `sdk` vengono da TR Mod Loader e sono MIT: vedi `sdk\LICENSE`.
+<details>
+<summary><b>Adding a piece of information</b></summary>
+
+One more line in a section is a line in its file (`clock.cpp`, `counters.cpp`, `technical.cpp`): the setting in the menu, and the text. One more
+section is a file like those, with `panel::section` and its name in `sections.h`; `panel.cpp` looks after the place, the bars and the drawing,
+`sections.cpp` after the switch and the key.
+
+| File | |
+|---|---|
+| `text.h`, `font.h`, `bc7.h` | writing with the game's letters |
+| `bars.h`, `enemy_bar.h` | where the game draws bars and ammo; the bar of an enemy |
+| `scene.h` | where a point of the level is on the screen |
+| `items.h` | who and what is in the level |
+| `finish.h` | when a level is finished |
+| `games.h` | the addresses in the three games |
+
+</details>
+
+## Licence
+
+[MIT](LICENSE). Not affiliated with or endorsed by the publishers and developers of the game.
