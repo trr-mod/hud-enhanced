@@ -132,7 +132,7 @@ void counters::tick(int phase) {
     if (phase != TRML_TICK_POST || !lara || !items::all()) return;
     const int level = tomb::level();
     if (level < 1 || level > tomb::now->levels) return;
-    if (level != known) read_triggers();
+    if (tomb::now->index && level != known) read_triggers();   // (in I everybody comes)
     known = level;
     const int kills = tomb::at<const int32_t>(c.kills), crystals = c.crystals ? tomb::at<const int32_t>(c.crystals) : 0;
     const Line now[MOST] = {{"Secrets", std::popcount(tomb::at<const uint16_t>(c.secrets)), secrets_of(level)},

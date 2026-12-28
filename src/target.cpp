@@ -117,11 +117,10 @@ void target::take() {
         // Where the picture shows it: between the last two ticks, as the game does it.
         const int32_t* const to = &tomb::field<int32_t>(g_item, tomb::ITEM_POS);
         const int32_t* const from = &tomb::field<int32_t>(g_item, tomb::ITEM_POS_BEFORE);
-        const bool whole = tomb::field<uint32_t>(tomb::at<uint8_t*>(tomb::now->iface), tomb::IFACE_WHOLE_TICKS) != 0;
-        const double part = whole ? 1 : tomb::at<const int32_t>(w.frame_frac) / 256.0;
+        const double part = tomb::at<const int32_t>(w.frame_frac) / 256.0;
         const auto between = [&](int i) {
             const double way = static_cast<double>(to[i]) - from[i];
-            return std::abs(way) > 1024 ? to[i] : from[i] + way * part;   // (put elsewhere, it has not walked there)
+            return std::abs(way) > tomb::BLOCK ? to[i] : from[i] + way * part;   // (put elsewhere, it has not walked there)
         };
         if (const int16_t* const box = tomb::call<int16_t*(uint8_t*)>(w.bounds, g_item))
             top = other ? box[2] : box[2] + (top - box[2]) * std::exp(-static_cast<double>(now - before) / CALM);

@@ -49,8 +49,8 @@ foreach ($n in $supported.Keys | Sort-Object) {
         # (alone, and with the other mods whose repositories are beside this one, before and after them)
         $loaded = @("$n", "`"$((Resolve-Path $Loader).Path)`"", "..\original$n.dll")
         $own = "`"$PSScriptRoot\dist\$n\mods\hud.dll`""
-        $others = @('cheats', 'flashlight', 'levels', 'map' | ForEach-Object { "$PSScriptRoot\..\tr-mod-$_\dist\$n\mods\$_.dll" } |
-            Where-Object { Test-Path $_ } | ForEach-Object { "`"$((Resolve-Path $_).Path)`"" })
+        $others = @('cheats', 'flashlight', 'levels', 'map', 'outfits' | ForEach-Object { Get-Item "$PSScriptRoot\..\tr-mod-$_\dist\$n\mods\*.dll" -ErrorAction Ignore } |
+            ForEach-Object { "`"$($_.FullName)`"" })
         $runs += , @("loaded-$n", 'loaded', ($loaded + $own))
         if ($others) {
             $runs += , @("loaded-$n-last", 'loaded', ($loaded + $others + $own))

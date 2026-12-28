@@ -8,6 +8,7 @@ enum Corner { LEFT, RIGHT };                      // the upper ones
 
 void init(void (*picture)());                     // in mod_init. picture: runs once in every picture, on the game's thread, before its bars
 bool known();                                     // false: the game's code is not as expected; what is shown cannot be told
+bool pictures();                                  // false: nobody says when there is one: `picture` never runs
 bool alive();                                     // is the game drawing pictures with bars now? (not in a film, the inventory...). Any thread
 // One bar: tomb::HEALTH..., and then those of the big enemies. Any thread.
 constexpr int ALL = tomb::BARS + tomb::ENEMIES;

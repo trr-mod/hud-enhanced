@@ -9,7 +9,6 @@ namespace tomb {
 
 // The exe's table of callbacks and shared fields.
 constexpr uint32_t IFACE_LEVEL     = 0x340;       // int32: the level loaded
-constexpr uint32_t IFACE_WHOLE_TICKS = 0x374;     // int32: not 0 = things are drawn where the last tick left them, not between two of them
 constexpr uint32_t IFACE_FLAGS     = 0x854;       // uint8: bit 0 = the new graphics, where the bars and the ammo have other places
 constexpr uint32_t IFACE_CHALLENGE = 0xA94;       // uint32: bit 0 = a challenge is on
 constexpr uint32_t IFACE_TOUGHNESS = 0x9E9;       // uint8: which of the scales the challenge has chosen for what enemies can take
@@ -123,7 +122,7 @@ struct Game {
     int      levels, bonus;                       // how many; the first of the bonus ones
     int      no_plus_first, no_plus_last;         // the levels where New Game+ does not count
     // Where the game writes down that a level has been completed, for Challenge Mode: its bit into IFACE_COMPLETED. It comes here
-    // only after a level played to its end, not when Level Select leaves it or starts it again. rcx is the level, from 0; rax is free.
+    // only after a level played to its end, not when Level Selector leaves it or starts it again. rcx is the level, from 0; rax is free.
     // In II and III one is for the last level of an adventure (its credits) and one for the others.
     Entry    completed[2];
     Bar      bars[BARS];

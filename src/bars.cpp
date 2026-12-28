@@ -17,7 +17,7 @@ namespace {
 constexpr uint32_t ENEMY = 1u << tomb::BARS;      // bit n: the bar n of the game; then those of the enemies
 
 std::atomic<uint32_t> g_shown{0};
-std::atomic<bool> g_known{false};
+std::atomic<bool> g_known{false}, g_pictures{false};
 std::atomic<ULONGLONG> g_last{0};                 // when the last picture was
 void (*g_picture)() = nullptr;
 
@@ -50,7 +50,6 @@ __attribute__((naked)) void air_hook() {
         "jmpq *g_air_rest(%rip)\n");
 }
 
-
 int end(Corner c, uint32_t of) {                  // the lowest of these
     const int g = tomb::new_graphics();
     int low = 0;
@@ -67,14 +66,20 @@ void init(void (*picture)()) {
     const auto hook = [](const tomb::Entry& e, Fn fn, Fn* original) {
         return tomb::hook(e, reinterpret_cast<void (*)()>(fn), reinterpret_cast<void**>(original));
     };
-    bool ok = hook(tomb::now->enemy_bar, enemy_hook, &g_enemy) && tomb::hook(tomb::now->bars[tomb::AIR].draw, air_hook, &g_air_rest);
-    for (int i = 0; i < tomb::BARS; ++i)
+    // The ammo first: it also says when there is a picture, whatever becomes of the others.
+    const bool pictures = hook(tomb::now->bars[tomb::AMMO].draw, hooks[tomb::AMMO], &g_bar[tomb::AMMO]);
+    bool ok = pictures && hook(tomb::now->enemy_bar, enemy_hook, &g_enemy) && tomb::hook(tomb::now->bars[tomb::AIR].draw, air_hook, &g_air_rest);
+    for (int i = 0; i < tomb::AMMO; ++i)
         if (const auto& b = tomb::now->bars[i]; hooks[i] && b.draw.rva) ok = ok && hook(b.draw, hooks[i], &g_bar[i]);
+    g_pictures = pictures;
     g_known = ok;
-    if (!ok) trml::log("another mod is where the bars are drawn: they have no numbers, the information keeps clear of where they can be also as Dynamic, and the frames per second are not counted");
+    if (!ok) trml::log("another mod is where the bars are drawn: they have no numbers, and the information keeps clear of where they can be also as Dynamic");
+    if (!pictures) trml::log("and it is where the ammo is drawn: no damage, no health above the enemies, no frames per second");
 }
 
 bool known() { return g_known; }
+
+bool pictures() { return g_pictures; }
 
 bool alive() { return GetTickCount64() - g_last < 250; }
 

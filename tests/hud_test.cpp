@@ -73,7 +73,8 @@ static const TrmlHost kHost = {
         return patch_entry(g_base + rva, expect, static_cast<size_t>(size), fn, original) ? 1 : 0;
     },
     [](TrmlMod*, const char* en) { const auto t = g_said.find(en); return t == g_said.end() ? en : t->second.c_str(); },
-    [](TrmlMod*, const char*, const char*) { return 1; }};
+    [](TrmlMod*, const char*, const char*) { return 1; },
+    nullptr, nullptr, nullptr};
 
 // ---- the game, and the exe's part ----
 
@@ -364,8 +365,7 @@ static void the_games_look(const std::vector<uint32_t> (&theirs)[2]) {
 // ---- the best times ----
 
 static void best_times() {
-    const std::string before = file_text("mods/levels/times.txt");
-    CHECK(best::ticks(1, false) == 70 && best::ticks(2, true) == 90000 && listed(1) == "0:02.3" && listed(2) == "+ 50:00.0" && listed(3) == "-");
+    for (int l = 1; l <= G->levels; ++l) CHECK(best::ticks(l, false) == 0 && best::ticks(l, true) == 0 && listed(l) == "-");
     CHECK(GetFileAttributesW(L"mods\\hud") == INVALID_FILE_ATTRIBUTES);   // (nothing is written until there is a time)
 
     // Every level, played to its end; the bonus ones have no New Game+. The game still writes it down for itself.
@@ -382,9 +382,9 @@ static void best_times() {
     const std::string all = file_text("mods/hud/times.txt");
     for (int l = 1; l <= G->levels; ++l) CHECK(all.find("\r\n" + std::to_string(l) + " ") != std::string::npos);
     CHECK(all.find("\r\n1+ 1059  0:35.3  ") != std::string::npos && listed(1) == "0:01.9   + 0:35.3");
-    CHECK(file_text("mods/levels/times.txt") == before && g_log.find("another mod") == std::string::npos);
+    CHECK(g_log.find("another mod") == std::string::npos);
 
-    // Only a better one; not of a level that is left for another, started again (as Level Select does both), or a challenge; not at home.
+    // Only a better one; not of a level that is left for another, started again (as Level Selector does both), or a challenge; not at home.
     play(3, 0, 500);
     CHECK(best::ticks(3, false) == 57 && file_text("mods/hud/times.txt") == all);
     done() = 0;
@@ -402,29 +402,44 @@ static void best_times() {
     CHECK(done() == (1u << G->levels) - 1);
     CHECK(file_text("mods/hud/times.txt") == all);
 
-    // As at the next start: from the mod's own file, and no more from the old one.
-    const wchar_t *const folder = L"mods\\hud", *const old = L"mods\\levels\\times.txt";
-    best::open(folder, old, tomb::TR3_LEVELS, G->levels);
+    // The file is held by another program, as a backup does: the time is written as soon as it can be.
+    {
+        const HANDLE h = CreateFileW(L"mods\\hud\\times.txt", GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
+        CHECK(h != INVALID_HANDLE_VALUE);
+        const auto some = [](int n) { while (n--) best::tick(TRML_TICK_PRE), best::tick(TRML_TICK_POST); };
+        play(3, 0, 41);
+        CHECK(best::ticks(3, false) == 41 && listed(3).rfind("0:01.3", 0) == 0 && g_log.find("could not be written") != std::string::npos);
+        some(700);
+        CHECK(file_text("mods/hud/times.txt") == all && g_log.find("is written now") == std::string::npos);
+        CloseHandle(h);
+        some(300);
+        CHECK(file_text("mods/hud/times.txt").find("\r\n3 41  0:01.3  ") != std::string::npos && g_log.find("is written now") != std::string::npos);
+        CHECK(DeleteFileW(L"mods\\hud\\times.txt"));
+        some(1000);                                  // (once is enough)
+        CHECK(GetFileAttributesW(L"mods\\hud\\times.txt") == INVALID_FILE_ATTRIBUTES);
+        std::ofstream("mods/hud/times.txt", std::ios::binary) << all;
+    }
+
+    // As at the next start: from the file.
+    const wchar_t* const folder = L"mods\\hud";
+    best::open(folder, tomb::TR3_LEVELS, G->levels);
     CHECK(best::ticks(1, false) == 59 && best::ticks(1, true) == 1059 && best::ticks(2, true) == 1058);
     const auto write = [](const char* s) { std::ofstream("mods/hud/times.txt", std::ios::binary) << s; };
     write("; 4 10\nnothing\n99 5\n-1 5\n5 -7\n4+\n1+ 70  0:02.3  x\n\n2 450");
-    best::open(folder, old, tomb::TR3_LEVELS, G->levels);
+    best::open(folder, tomb::TR3_LEVELS, G->levels);
     CHECK(best::ticks(2, false) == 450 && best::ticks(2, true) == 0 && best::ticks(1, true) == 70 && best::ticks(1, false) == 0);
     for (const int l : {3, 4, 5}) CHECK(best::ticks(l, false) == 0 && best::ticks(l, true) == 0);
-    const auto locked = [&](const wchar_t* file) {   // a file that cannot be read is not written over
-        const HANDLE h = CreateFileW(file, GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    {   // A file that cannot be read is not written over, not even later.
+        const HANDLE h = CreateFileW(L"mods\\hud\\times.txt", GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
         CHECK(h != INVALID_HANDLE_VALUE);
-        best::open(folder, old, tomb::TR3_LEVELS, G->levels);
+        best::open(folder, tomb::TR3_LEVELS, G->levels);
         CloseHandle(h);
         best::add(1, false, 5);
-    };
-    locked(L"mods\\hud\\times.txt");
-    CHECK(file_text("mods/hud/times.txt").find("2 450") != std::string::npos);
-    CHECK(DeleteFileW(L"mods\\hud\\times.txt"));
-    locked(old);                                     // (nor are the old ones left behind)
-    CHECK(GetFileAttributesW(L"mods\\hud\\times.txt") == INVALID_FILE_ATTRIBUTES);
+        for (int i = 0; i < 1000; ++i) best::tick(TRML_TICK_PRE);
+        CHECK(file_text("mods/hud/times.txt").find("2 450") != std::string::npos);
+    }
     write("2 450\n2+ 700\n");
-    best::open(folder, old, tomb::TR3_LEVELS, G->levels);
+    best::open(folder, tomb::TR3_LEVELS, G->levels);
 }
 
 struct Pose { int32_t x, y, z; int16_t up, turn, roll; };
@@ -448,6 +463,7 @@ static void on_the_screen() {
     field<int32_t>(tomb::IFACE_LEVEL) = 2;
     mem<int32_t>(G->level_timer) = (12 * 60 + 34) * 30 + 15;
     mem<uint8_t>(G->plus) = 0;
+    best::add(2, true, 90000);                       // (none as a new game)
     for (int at = 1; at < 7; ++at) {
         put_at(at);
         CHECK(clock.place(clock.user, 1920, 1080, &r) == 1);
@@ -597,6 +613,22 @@ static void on_the_screen() {
     panel::Lines l;
     technical::lines(l);
     CHECK(l.size() == PARTS[TECHNICAL].size() - 1 && l.back().parts.size() == 2);
+
+    // The other mod is only where the bars are, not where the ammo is: what needs to know of each picture goes on.
+    const tomb::Entry& ammo = G->bars[tomb::AMMO].draw;
+    DWORD was;
+    CHECK(VirtualProtect(g_base + ammo.rva, ammo.size, PAGE_EXECUTE_READWRITE, &was));
+    memcpy(g_base + ammo.rva, ammo.bytes, ammo.size);
+    static int seen = 0;
+    g_log.clear();
+    bars::init([] { ++seen; });
+    CHECK(!bars::known() && bars::pictures() && g_log.find("where the bars are drawn") != std::string::npos && g_log.find("where the ammo is drawn") == std::string::npos);
+    picture(1);
+    picture(1);
+    CHECK(seen == 2 && bars::alive() && !bars::shown(tomb::HEALTH) && drawn(0) == fixed);
+    l.clear();
+    technical::lines(l);
+    CHECK(l.size() == PARTS[TECHNICAL].size() && l.back().parts.size() == 1);
 }
 
 // ---- a small level: one room of 12 by 12 squares, a wall across it but for its ends; Lara, and some enemies ----
@@ -1254,9 +1286,6 @@ static void on_the_target() {
     CHECK(seen() && over(4.5 * 1024, 5.5 * 1024 - 200, TALL));
     mem<int32_t>(G->world.frame_frac) = 128;
     CHECK(seen() && over(4.5 * 1024, 5.5 * 1024 - 100, TALL));
-    field<int32_t>(tomb::IFACE_WHOLE_TICKS) = 1;
-    CHECK(seen() && over(4.5 * 1024, 5.5 * 1024, TALL));
-    field<int32_t>(tomb::IFACE_WHOLE_TICKS) = 0;
     was[2] -= 5000;                                  // (it has been put here)
     CHECK(seen() && over(4.5 * 1024, 5.5 * 1024, TALL));
     was[2] += 5200;
@@ -2074,15 +2103,7 @@ static void on_the_game(const wchar_t* file, const std::wstring& part) {
     const bool screen = part == L"screen";
     P = &PLACES[g_number - 1];
     G = &tomb::game(uint32_t(1) << (g_number - 1));
-    CHECK(CopyFileW(file, L"game.dll", TRUE) && CreateDirectoryW(L"mods", nullptr) && CreateDirectoryW(L"mods\\levels", nullptr));
-    std::ofstream("mods/levels/times.txt", std::ios::binary) << "; as Level Select 0.6 wrote it\r\n1 70  0:02.3  x\r\n2+ 90000  50:00.0  x\r\n";
-    // What was chosen before. In the first half: in Level Select only; in this mod until 0.4 (that counts more); there, no clock. In the other:
-    // nothing at all; everything in this version, with what is left of the old ones; one row for all the counters, and a part of this version.
-    std::ofstream("mods/levels.ini", std::ios::binary) << (screen ? "[settings]\nresources=2\n" : "[settings]\nresources=2\nclock_at=5\nclock_best=0\nclock_moves=9\n");
-    static constexpr const char* BEFORE[2][3] = {
-        {"", "clock_at=3\nclock_best=1\nclock_moves=1\n", "clock_at=0\nclock_best=1\n"},
-        {"", "clock_at=2\nclock_best=0\ncounters=1\nclock_moves=1\nclock_on=0\ninfo_at=3\npb=1\nlevel_on=0\nlevel_at=5\nbars_on=0\n", "clock_best=0\nclock_moves=0\ncounters=1\nclock_at=5\ninfo_at=0\nclock_on=1\n"}};
-    if (const std::string ini = BEFORE[screen][g_number - 1]; !ini.empty()) std::ofstream("mods/hud.ini", std::ios::binary) << "[settings]\n" + ini;
+    CHECK(CopyFileW(file, L"game.dll", TRUE) && CreateDirectoryW(L"mods", nullptr));
     wchar_t path[MAX_PATH];
     GetFullPathNameW(L"game.dll", MAX_PATH, path, nullptr);
     g_base = reinterpret_cast<uint8_t*>(LoadLibraryW(path));
@@ -2106,14 +2127,10 @@ static void on_the_game(const wchar_t* file, const std::wstring& part) {
     font::from(g_letters);                           // (beside this copy of the DLL there are none)
     CHECK(g_rows.count("time_" + std::to_string(G->levels)) == 1 && !g_rows.count("time_" + std::to_string(G->levels + 1)));
     const auto begins = [](const char* id) { return static_cast<int>(g_rows.at(id).value); };
-    // How the rows begin (those that have a value in this version's file would get it from the loader: here they stay as they are without).
+    // How the rows begin.
     std::map<std::string, int> first = {{"clock_moves", 1}, {"info_at", 0}, {"level_at", 0}, {"tech_at", 2}, {"clock", 1}, {"pb", 0}, {"secrets", 1}, {"kills", 1}, {"items", 1},
                                         {"speed", 1}, {"speed_up", 1}, {"position", 1}, {"angle", 1}, {"room", 1}, {"animation", 0}, {"fps", 0},
                                         {"clock_on", 0}, {"level_on", 0}, {"tech_on", 0}, {"bars_on", 0}, {"clock_key", 0}, {"level_key", 0}, {"tech_key", 0}, {"bars_key", 0}};
-    using Changed = std::map<std::string, int>;
-    const Changed changed[2][3] = {{{{"clock_moves", 0}, {"clock_on", 1}, {"info_at", 4}}, {{"clock_on", 1}, {"info_at", 2}, {"pb", 1}, {"bars_on", 1}}, {{"clock_moves", 0}, {"pb", 1}, {"bars_on", 1}}},
-                                   {{}, {}, {{"bars_on", 1}, {"level_on", 1}, {"level_at", 4}}}};
-    for (const auto& [id, value] : changed[screen][g_number - 1]) first.at(id) = value;
     if (g_number == 3) first["crystals"] = 1, PARTS[LEVEL].push_back("crystals");
     for (const auto& [id, value] : first) {
         if (begins(id.c_str()) != value) printf("%s begins as %d\n", id.c_str(), begins(id.c_str()));

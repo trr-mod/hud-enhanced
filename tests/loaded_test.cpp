@@ -9,6 +9,9 @@
 
 #include "check.h"
 
+// Outfits Extended looks for this function among those the exe imports, as the games' own does.
+extern "C" __declspec(dllexport) const auto opens_files = &CreateFileW;
+
 static void* replace(void* fn, void* with) {
     uint8_t jump[12] = {0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xE0};
     memcpy(jump + 2, &with, 8);
@@ -28,7 +31,6 @@ int wmain(int argc, wchar_t** argv) {
     const std::wstring n = argv[1], dist = std::wstring(argv[2]) + L"\\" + n + L"\\";
     const std::wstring tomb = L"tomb" + n + L".dll", orig = L"tomb" + n + L"_orig.dll";
     CreateDirectoryW(L"mods", nullptr);
-    CreateDirectoryW(L"mods\\levels", nullptr);
     CHECK(CopyFileW((dist + tomb).c_str(), tomb.c_str(), TRUE) && CopyFileW((dist + L"trml.dll").c_str(), L"trml.dll", TRUE));
     CHECK(CopyFileW(argv[3], orig.c_str(), TRUE));
     std::string on = "[mods]\n";
@@ -38,10 +40,6 @@ int wmain(int argc, wchar_t** argv) {
         on += std::string(file.begin(), file.end()) + "=1\n";
     }
     std::ofstream("loader.ini") << on;
-    // What Level Select 0.6 has left: the choices for the clock, and a best time.
-    const std::string settings = "[settings]\nclock_at=3\nclock_best=0\nclock_moves=1\nresources=2\n", times = "; x\r\n2 9000  5:00.0  x\r\n";
-    std::ofstream("mods/levels.ini", std::ios::binary) << settings;
-    std::ofstream("mods/levels/times.txt", std::ios::binary) << times;
 
     wchar_t path[MAX_PATH];
     GetFullPathNameW(tomb.c_str(), MAX_PATH, path, nullptr);
@@ -60,12 +58,11 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(log.find("(" + std::string(file.begin(), file.end()) + "): running") != std::string::npos);
     }
     for (const char* bad : {"refused", "cannot", "crashed", "switched off", "another version", "another mod"}) CHECK(log.find(bad) == std::string::npos);
-    CHECK(log.find("Level Select has kept until now") != std::string::npos);
     const std::string kept = text_of("mods/hud.ini");
-    for (const char* line : {"info_at=2", "level_at=0", "tech_at=2", "\nclock=1", "pb=0", "clock_moves=1", "secrets=1", "kills=1", "items=1", "\nspeed=1", "\nfps=0", "clock_on=1", "clock_key=none",
+    for (const char* line : {"info_at=0", "level_at=0", "tech_at=2", "\nclock=1", "pb=0", "clock_moves=1", "secrets=1", "kills=1", "items=1", "\nspeed=1", "\nfps=0", "clock_on=0", "clock_key=none",
                              "level_on=0", "tech_on=0", "bars_on=0", "bars_key=none", "lara_damage=1"}) CHECK(kept.find(line) != std::string::npos);
     CHECK((kept.find("crystals=1") != std::string::npos) == (n == L"3"));   // (the others have none to collect)
-    CHECK(text_of("mods/levels/times.txt") == times && GetFileAttributesW(L"mods\\hud\\times.txt") == INVALID_FILE_ATTRIBUTES);
+    CHECK(GetFileAttributesW(L"mods\\hud\\times.txt") == INVALID_FILE_ATTRIBUTES);
     if (g_failed) printf("%s\n%s\n", log.c_str(), kept.c_str());
     const int code = finish();
     fflush(stdout);

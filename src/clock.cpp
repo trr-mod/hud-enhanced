@@ -8,7 +8,7 @@
 #include "best.h"
 #include "finish.h"
 #include "games.h"
-#include "kept.h"
+#include "folders.h"
 #include "names.h"
 #include "panel.h"
 
@@ -52,7 +52,7 @@ void completed(int level) {
 bool clock_hud::init(trml::Mod& mod) {
     const tomb::Game& g = *tomb::now;
     const char* const* names = g.index == 2 ? tomb::TR3_LEVELS : g.index == 1 ? tomb::TR2_LEVELS : tomb::TR1_LEVELS;
-    best::open(kept::mods + L"hud", kept::mods + L"levels\\times.txt", names, g.levels);
+    best::open(folders::mods + L"hud", names, g.levels);
     panel::section(mod, sections::CLOCK, "clock", "info_at", panel::TOP_LEFT, 360, lines);
     with_time = mod.toggle("clock", "Time of the level", true, {.desc = "Shows the time of the level while you play, the same the game counts for its statistics."});
     with_best = mod.toggle("pb", "Best time (PB)", false,

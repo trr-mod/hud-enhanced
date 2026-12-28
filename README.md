@@ -1,4 +1,4 @@
-# HUD Enchanted
+# HUD Enhanced
 
 More to see on the screen while you play **Tomb Raider I-III Remastered**: a clock with your best times, secrets, kills and items, numbers on the
 bars, damage numbers and technical data. You choose what to show and where. A mod for [TR Mod Loader](../../../tr-mod-loader).
@@ -20,7 +20,7 @@ You need [TR Mod Loader](../../../tr-mod-loader) **1.0.0 or later** first. Then,
 4. Start the game again.
 
 > [!NOTE]
-> At first every section is off. Press F11, open the page **HUD Enchanted** and switch on *Show this section* in the ones you want.
+> At first every section is off. Press F11, open the page **HUD Enhanced** and switch on *Show this section* in the ones you want.
 
 ## What you can show
 
@@ -63,7 +63,8 @@ the same place are one below the other. The same key can work for more than one.
 *Position of the information* is one choice for all three:
 
 - **Dynamic** (at first): at the edge of the screen, and it moves only while a bar or the ammo is there;
-- **Fixed**: always clear of where the bars and the ammo can appear, and it never moves.
+- **Fixed**: always clear of where the bars and the ammo can appear, and it never moves. (At the bottom in the middle there is room for the bar of
+  one big enemy: a second one at the same time would be over it.)
 
 Everything is written with the game's own letters, and follows the new or the classic graphics as you change them.
 
@@ -74,8 +75,8 @@ Everything is written with the game's own letters, and follows the new or the cl
 
 - The clock and the counters are in all the levels, not in Lara's home. The technical data are there too.
 - A best time counts when the game considers the level completed, also while the clock is hidden. Each level has two, one for a new game and one,
-  after a `+`, for New Game+.
-- Challenges do not count, nor does a level left or started again with [Level Select](../../../tr-mod-levels). If you load a saved game the
+  after a `+`, for New Game+. The bonus levels, and All Hallows in III, have only the first: in the game they have no New Game+.
+- Challenges do not count, nor does a level left or started again with [Level Selector](../../../tr-mod-levels). If you load a saved game the
   time goes on from the one saved. A level skipped with a cheat counts as finished.
 - The times are in `mods\hud\times.txt`, a file for each game. To forget one, close the game and delete its line.
 
@@ -199,8 +200,8 @@ commits since the last version. A push that does not change the version publishe
 <summary><b>Adding a piece of information</b></summary>
 
 One more line in a section is a line in its file (`clock.cpp`, `counters.cpp`, `technical.cpp`): the setting in the menu, and the text. One more
-section is a file like those, with `panel::section` and its name in `sections.h`; `panel.cpp` looks after the place, the bars and the drawing,
-`sections.cpp` after the switch and the key.
+section is a file like those, with `panel::section` and its name in `sections.h`, a row in `ROWS` of `sections.cpp`, which looks after the switch
+and the key, and one more in `MOST` and `VIEWS` of `panel.cpp`, which looks after the place, the bars and the drawing.
 
 | File | |
 |---|---|

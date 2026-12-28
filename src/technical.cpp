@@ -5,7 +5,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
-#include <cstdio>
 #include <cstdlib>
 #include <mutex>
 #include <string>
@@ -48,7 +47,7 @@ void technical::lines(panel::Lines& to) {
     line(ROOM, {{trml::tr("Room"), n(d.room), 3}});
     line(ANIMATION, {{trml::tr("Animation"), n(d.animation), 3}, {trml::tr("Frame"), n(d.frame) + " / " + n(d.frames), 6}});
     const int pictures = g_pictures;
-    if (bars::known()) line(PICTURES, {{"FPS", pictures ? n(pictures) : "-", 3}});   // (else nobody says when there is a picture)
+    if (bars::pictures()) line(PICTURES, {{"FPS", pictures ? n(pictures) : "-", 3}});   // (else nobody says when there is a picture)
 }
 
 void technical::init(trml::Mod& mod) {

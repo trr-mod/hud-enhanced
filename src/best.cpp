@@ -13,11 +13,13 @@ namespace best {
 namespace {
 
 constexpr int MOST = 32;
+constexpr int AGAIN = 10 * tomb::TICKS;           // how long until the next try, when the file could not be written
 std::atomic<int> g_ticks[2][MOST + 1];           // [1]: in New Game+
 std::wstring g_folder, g_file;
 const char* const* g_names = nullptr;
 int g_levels = 0;
 bool g_readable = true;                           // else it is left as it is: what is in it is not known
+int g_wait = 0;                                   // not 0: a time is not in the file yet, and it is tried again after so many ticks
 
 bool write() {
     if (!g_readable) return false;
@@ -36,18 +38,17 @@ bool write() {
     return ok && MoveFileExW(part.c_str(), g_file.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
 }
 
-enum Found { NONE, KNOWN, FAILED };
-Found read(const std::wstring& file) {
+bool read(const std::wstring& file) {             // true also when there is none
     const HANDLE h = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
     if (h == INVALID_HANDLE_VALUE) {
         const DWORD e = GetLastError();
-        return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND ? NONE : FAILED;
+        return e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND;
     }
     std::string s(0x10000, 0);
     DWORD n = 0;
     const bool ok = ReadFile(h, s.data(), static_cast<DWORD>(s.size()), &n, nullptr);
     CloseHandle(h);
-    if (!ok) return FAILED;
+    if (!ok) return false;
     s.resize(n);
     for (size_t at = 0; at < s.size();) {
         const size_t end = std::min(s.find('\n', at), s.size());
@@ -58,7 +59,7 @@ Found read(const std::wstring& file) {
         if (numbered && sscanf(line.c_str() + n1 + plus, " %d", &t) == 1 && t > 0) g_ticks[plus][level] = t;
         at = end + 1;
     }
-    return KNOWN;
+    return true;
 }
 
 }  // namespace
@@ -71,19 +72,15 @@ std::string text(int ticks) {
     return b;
 }
 
-void open(const std::wstring& folder, const std::wstring& before, const char* const* names, int levels) {
+void open(const std::wstring& folder, const char* const* names, int levels) {
     g_folder = folder;
     g_file = folder + L"\\times.txt";
     g_names = names;
     g_levels = levels;
     for (auto& category : g_ticks)
         for (auto& t : category) t = 0;
-    Found found = read(g_file);
-    if (found == NONE) {
-        found = read(before);
-        if (found == KNOWN) trml::log("the best times are those that Level Select has kept until now");
-    }
-    g_readable = found != FAILED;                 // (nor when the old ones cannot be read: a new file would leave them behind for good)
+    g_wait = 0;
+    g_readable = read(g_file);
     if (!g_readable) trml::log("times.txt cannot be read: new best times are not kept");
 }
 
@@ -95,8 +92,15 @@ bool add(int level, bool plus, int t) {
     if (was && was <= t) return false;
     g_ticks[plus][level] = t;
     const bool kept = write();
+    g_wait = kept || !g_readable ? 0 : AGAIN;
     trml::log("level %d in %s, the best time so far%s%s", level, text(t).c_str(), plus ? " in New Game+" : "", kept ? "" : "; it could not be written to times.txt");
     return true;
+}
+
+void tick(int phase) {
+    if (phase != TRML_TICK_PRE || !g_wait || --g_wait) return;
+    if (write()) trml::log("times.txt is written now");
+    else g_wait = AGAIN;
 }
 
 }  // namespace best
