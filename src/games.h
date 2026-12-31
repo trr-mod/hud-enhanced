@@ -1,5 +1,9 @@
 // What the mod knows of each game: addresses in its DLL (offsets from where it is loaded). For Steam build 25209630: tomb1.dll with
-// SHA-256 979990f9...1687, tomb2.dll with c91e8fe7...3d1a, tomb3.dll with 067a1861...2e30; the loader starts no mod with any other.
+// SHA-256 979990f9...1687, tomb2.dll with c91e8fe7...3d1a, tomb3.dll with 067a1861...2e30; and for GOG build 60089001912254513:
+// 5bb06d27...2d3b, 961b9e39...ee46, 76f41250...b964. The loader starts no mod with any other.
+// GOG's game is the same code built into other files: the structures are the same, the addresses are not, and here and there the
+// instructions are in another order. Its addresses were found by comparing its DLLs with Steam's, function by function, and
+// checked against the names in the PDB files it comes with.
 #pragma once
 #include <cstdint>
 
@@ -122,8 +126,8 @@ struct Game {
     int      levels, bonus;                       // how many; the first of the bonus ones
     int      no_plus_first, no_plus_last;         // the levels where New Game+ does not count
     // Where the game writes down that a level has been completed, for Challenge Mode: its bit into IFACE_COMPLETED. It comes here
-    // only after a level played to its end, not when Level Selector leaves it or starts it again. rcx is the level, from 0; rax is free.
-    // In II and III one is for the last level of an adventure (its credits) and one for the others.
+    // only after a level played to its end, not when Level Selector leaves it or starts it again. rcx is the level, from
+    // completed_from; rax is free. In II and III one is for the last level of an adventure (its credits) and one for the others.
     Entry    completed[2];
     Bar      bars[BARS];
     Entry    enemy_bar;                           // void (int value, int index, int)
@@ -132,6 +136,9 @@ struct Game {
     World    world;
     Counts   counts;
     uint32_t letters;                             // the tables of its letters: font.cpp knows what is where in them, the same in all three
+    // What rcx is for the first level at each of `completed`. In GOG's II and III the second one is an instruction earlier, where
+    // the level still counts from 1: after it the game reads something through rip, which cannot be moved.
+    uint8_t  completed_from[2] = {0, 0};
 };
 
 inline constexpr Game TR1 = {
@@ -162,7 +169,43 @@ inline constexpr Game TR3 = {
     {0x3D6AD0, 0x3D6920, 0xF3FF0, 0x10D000, 0x1C4D70, 0x1BF3E0, 0x363960, 0x398B68, 0x398324, 0x363904, 0x496C80, 0x495E30, 0x496D00, 0x4C0D28, 0x4C0D40, 0x4C0D30, 0xD0730, 0xD4BE0},
     {0x594E3C, 0x594E3E, 0x594E34, 0x14ADE0, 0x14AE18, 0x495C58, 0x594E20}, 0x153680};
 
-constexpr const Game& game(uint32_t bit) { return bit == TRML_GAME_TR3 ? TR3 : bit == TRML_GAME_TR2 ? TR2 : TR1; }
+// GOG's: all but the addresses, and the second of `completed`, is as in Steam's.
+inline constexpr Game TR1_GOG = [] {
+    Game g = TR1;
+    g.iface = 0x41FE30, g.plus = 0x4F3CAA, g.level_timer = 0x4F3C90, g.letters = 0xCF610;
+    g.completed[0].rva = 0x17737;
+    g.bars[HEALTH].draw.rva = 0x706F0, g.bars[AIR].draw.rva = 0x70E25, g.bars[AMMO].draw.rva = 0x1B560, g.enemy_bar.rva = 0x70360;
+    g.world = {0x33DB50, 0x33D9A0, 0x5AE50, 0x75DE0, 0x12C010, 0x126200, 0x2CA9E0, 0x313C08, 0x3133C4, 0x2CA998, 0x41FD00, 0x41FCF0, 0x41FE28, 0x41FE38, 0x41FE60, 0x41FE40, 0x553F0, 0x597F0};
+    g.counts = {0x4F3CA4, 0x4F3CA6, 0x4F3C9C, 0xC75D8, 0xC75C0, 0x41FB20, 0};
+    return g;
+}();
+inline constexpr Game TR2_GOG = [] {
+    Game g = TR2;
+    g.iface = 0x433F70, g.plus = 0x531E06, g.level_timer = 0x531DEC, g.letters = 0x102C30;
+    g.completed[0].rva = 0x270F5;
+    g.completed[1] = {0x27175, {0xFF, 0xC9, 0x8B, 0xC3, 0xD3, 0xE0}, 6}, g.completed_from[1] = 1;   // dec ecx; mov eax, ebx; shl eax, cl
+    g.bars[HEALTH].draw.rva = 0xA1E10, g.bars[AIR].draw.rva = 0xA2545, g.bars[AMMO].draw.rva = 0x36690, g.enemy_bar.rva = 0xA1A80;
+    g.world = {0x37BC70, 0x37BAC0, 0x8C810, 0xBCB70, 0x16A380, 0x1647E0, 0x308AE0, 0x351D28, 0x3514E4, 0x308B18, 0x433EE0, 0x433DF0, 0x45DFA0, 0x5317C0, 0x45DFC0, 0x45DFA8, 0x86DC0, 0x8B0F0};
+    g.counts = {0x531E00, 0x531E02, 0x531DF8, 0x13EEA8, 0xFAB58, 0x433C18, 0};
+    return g;
+}();
+inline constexpr Game TR3_GOG = [] {
+    Game g = TR3;
+    g.iface = 0x493D18, g.plus = 0x591F14, g.level_timer = 0x591EE8, g.letters = 0x151550;
+    g.completed[0].rva = 0x3EF27;
+    g.completed[1] = {0x3EF68, {0xFF, 0xC9, 0x41, 0x8B, 0xC5, 0xD3, 0xE0}, 7}, g.completed_from[1] = 1;   // dec ecx; mov eax, r13d; shl eax, cl
+    g.bars[HEALTH].draw.rva = 0xECDC0, g.bars[AIR].draw.rva = 0xED725, g.bars[DASH].draw.rva = 0xEDC10, g.bars[COLD].draw.rva = 0xEDEC0;
+    g.bars[AMMO].draw.rva = 0x49E00, g.enemy_bar.rva = 0xECA30;
+    g.world = {0x3D3B90, 0x3D39E0, 0xF1F30, 0x10B1A0, 0x1C1E30, 0x1BC4A0, 0x360A20, 0x395C28, 0x3953E4, 0x3609C4, 0x493D40, 0x492EF0, 0x493DC0, 0x4BDDE8, 0x4BDE00, 0x4BDDF0, 0xCEB40, 0xD3070};
+    g.counts = {0x591EFC, 0x591EFE, 0x591EF4, 0x148CB0, 0x148CE8, 0x492D18, 0x591EE0};
+    return g;
+}();
+
+// trml::game() and trml::build() say which one runs.
+constexpr const Game& game(uint32_t bit, uint32_t build) {
+    const bool gog = build == TRML_BUILD_GOG;
+    return bit == TRML_GAME_TR3 ? (gog ? TR3_GOG : TR3) : bit == TRML_GAME_TR2 ? (gog ? TR2_GOG : TR2) : (gog ? TR1_GOG : TR1);
+}
 
 inline const Game* now = &TR1;                    // the one that runs, and where its DLL is: set once, as the mod starts
 inline uint8_t* base = nullptr;

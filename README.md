@@ -6,13 +6,13 @@ numbers on the bars, damage numbers above enemies and technical data. Every sect
 
 <p align="center"><img src="docs/sections.png" width="800" alt="Clock, counters and technical data in the three games, with the new and with the classic graphics"></p>
 
-Version 1.0.0. For the Steam version of the game on Windows (build 25209630).
+Version 1.1.0. For the Steam and GOG versions of the game on Windows (Steam build 25209630, GOG build 60089001912254513).
 
 **[Download](https://github.com/trr-mod/hud-enhanced/releases/latest)** · [Install](#install) · [What you can show](#what-you-can-show) · [Where it goes](#where-it-goes) · [In detail](#in-detail)
 
 ## Install
 
-You need [TRR Mod: Loader](https://github.com/trr-mod/loader) **1.0.0 or later** installed first. Then, with the game closed:
+You need [TRR Mod: Loader](https://github.com/trr-mod/loader) **1.1.0 or later** installed first. Then, with the game closed:
 
 1. Download the zip from [Releases](https://github.com/trr-mod/hud-enhanced/releases/latest) and extract it anywhere outside the game's folder.
 2. Copy the contents of `dist\1` into the game's folder `1` for Tomb Raider I, `dist\2` into `2` for II and `dist\3` into `3` for III: you only

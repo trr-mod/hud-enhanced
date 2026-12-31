@@ -19,10 +19,10 @@
 #include "technical.h"
 #include "values.h"
 
-TRML_MOD("hud", "HUD Enhanced", "1.0.0", "TRR Mod", TRML_GAME_TR1 | TRML_GAME_TR2 | TRML_GAME_TR3)
+TRML_MOD("hud", "HUD Enhanced", "1.1.0", "TRR Mod", TRML_GAME_TR1 | TRML_GAME_TR2 | TRML_GAME_TR3, TRML_BUILD_STEAM | TRML_BUILD_GOG)
 
 bool mod_init(trml::Mod& mod) {
-    tomb::now = &tomb::game(trml::game());
+    tomb::now = &tomb::game(trml::game(), trml::build());
     tomb::base = trml::game_base();
     if (!folders::init()) return false;
     mod.page("HUD Enhanced", "More to see on the screen while you play");

@@ -30,6 +30,7 @@
 #include "../src/scene.h"
 #include "../src/technical.h"
 #include "../src/text.h"
+#include "build.h"
 #include "check.h"
 #include "hook.h"
 
@@ -44,6 +45,7 @@ static int g_in_level = 1;
 static std::map<std::string, TrmlView> g_views;
 static uint8_t* g_base = nullptr;
 static int g_number = 1;
+static uint32_t g_build = TRML_BUILD_STEAM;          // Steam's game or GOG's: that of the DLL build.ps1 has found
 static std::string g_log;
 static TrmlTickFn g_tick = nullptr;
 static std::string g_language = "en";
@@ -74,7 +76,8 @@ static const TrmlHost kHost = {
     },
     [](TrmlMod*, const char* en) { const auto t = g_said.find(en); return t == g_said.end() ? en : t->second.c_str(); },
     [](TrmlMod*, const char*, const char*) { return 1; },
-    nullptr, nullptr, nullptr};
+    nullptr, nullptr, nullptr,
+    [] { return g_build; }};
 
 // ---- the game, and the exe's part ----
 
@@ -86,11 +89,15 @@ struct Places {
     int done, mask;                                  // start_game's answer after a level played to its end, with the level in the mask
     struct { uint32_t rva; int64_t returns; } skipped[8];
 };
-static constexpr Places PLACES[] = {
-    {0x17180, 0x17760, 0, 0, 0x105AB8, 0x4F4CA8, 0x74450, 0x5E660, 0x5D8E0, 0x140, 0x3F, {{0x189E0, 0}, {0x55230, 0}, {0x9F870, 0}, {0x1A230, 0}, {0x73A60, 0}}},
-    {0x25580, 0x26D90, 0xFA970, 0x434438, 0x15F208, 0x532DCC, 0xA7C20, 0x8FB60, 0x8EDE0, 0x600, 0xFF, {{0x25AE0, -1}, {0x86750, 0}, {0xC8A20, 0}, {0x25E90, 0}, {0x8980, 0}, {0x25520, 0}}},
-    {0x3CE00, 0x3EC70, 0x14AAD0, 0x495498, 0x1B882C, 0x594F0C, 0xF6A50, 0xD6AF0, 0xD5D70, 0x600, 0xFF,
-     {{0x3D450, -1}, {0xC5E90, 0}, {0xD0580, 0}, {0x121FE0, 0}, {0x3DB20, 0}, {0xAEEE0, 0}, {0x3CDA0, 0}, {0xA3BF0, 0}}}};
+static constexpr Places PLACES[2][3] = {             // Steam's, GOG's
+    {{0x17180, 0x17760, 0, 0, 0x105AB8, 0x4F4CA8, 0x74450, 0x5E660, 0x5D8E0, 0x140, 0x3F, {{0x189E0, 0}, {0x55230, 0}, {0x9F870, 0}, {0x1A230, 0}, {0x73A60, 0}}},
+     {0x25580, 0x26D90, 0xFA970, 0x434438, 0x15F208, 0x532DCC, 0xA7C20, 0x8FB60, 0x8EDE0, 0x600, 0xFF, {{0x25AE0, -1}, {0x86750, 0}, {0xC8A20, 0}, {0x25E90, 0}, {0x8980, 0}, {0x25520, 0}}},
+     {0x3CE00, 0x3EC70, 0x14AAD0, 0x495498, 0x1B882C, 0x594F0C, 0xF6A50, 0xD6AF0, 0xD5D70, 0x600, 0xFF,
+      {{0x3D450, -1}, {0xC5E90, 0}, {0xD0580, 0}, {0x121FE0, 0}, {0x3DB20, 0}, {0xAEEE0, 0}, {0x3CDA0, 0}, {0xA3BF0, 0}}}},
+    {{0x17130, 0x17710, 0, 0, 0x104AB8, 0x4F3D68, 0x73F50, 0x5E5D0, 0x5D860, 0x140, 0x3F, {{0x18980, 0}, {0x55240, 0}, {0x9F4A0, 0}, {0x1A1D0, 0}, {0x73560, 0}}},
+     {0x254D0, 0x26CB0, 0xFA840, 0x4334F8, 0x15E2C8, 0x531E8C, 0xA7C20, 0x8FF90, 0x8F220, 0x600, 0xFF, {{0x25A10, -1}, {0x86C10, 0}, {0xC8C30, 0}, {0x25DB0, 0}, {0x8950, 0}, {0x25470, 0}}},
+     {0x3CCA0, 0x3EAD0, 0x1489A0, 0x492558, 0x1B58EC, 0x591FCC, 0xF4950, 0xD4F80, 0xD4200, 0x600, 0xFF,
+      {{0x3D2F0, -1}, {0xC4400, 0}, {0xCE990, 0}, {0x120020, 0}, {0x3D9A0, 0}, {0xAD550, 0}, {0x3CC40, 0}, {0xA21F0, 0}}}}};
 static constexpr uint32_t COMPLETED = 0xAA8;         // of the exe's table: uint32[3], a game each: bit n = level n + 1 was completed
 static const Places* P;
 static const tomb::Game* G;
@@ -169,7 +176,8 @@ static void (*g_air)(int, int, int) = nullptr;
 static void cheats() {
     static constexpr uint8_t first[] = {0x48, 0x89, 0x5C, 0x24, 0x10};
     CHECK(patch_entry(g_base + G->bars[tomb::AIR].draw.rva - AIR_FIRST, first, sizeof first,
-                      reinterpret_cast<const void*>(+[](int a, int b, int c) { if (!g_flying) g_air(a, b, c); }), reinterpret_cast<void**>(&g_air)));
+                      reinterpret_cast<const void*>(+[](int a, int b, int c) { if (!g_flying) g_air(a, b, c); }), reinterpret_cast<void**>(&g_air),
+                      TRML_RESULT_NONE));
 }
 // A picture as the game draws it: the ammo first, then these bars (bit n: tomb::HEALTH...), then those of the big enemies.
 static void picture(uint32_t bars, uint32_t enemies = 0) {
@@ -2101,8 +2109,9 @@ static void out_of_the_way() {
 
 static void on_the_game(const wchar_t* file, const std::wstring& part) {
     const bool screen = part == L"screen";
-    P = &PLACES[g_number - 1];
-    G = &tomb::game(uint32_t(1) << (g_number - 1));
+    g_build = build_of(g_number);
+    P = &PLACES[g_build == TRML_BUILD_GOG][g_number - 1];
+    G = &tomb::game(uint32_t(1) << (g_number - 1), g_build);
     CHECK(CopyFileW(file, L"game.dll", TRUE) && CreateDirectoryW(L"mods", nullptr));
     wchar_t path[MAX_PATH];
     GetFullPathNameW(L"game.dll", MAX_PATH, path, nullptr);
