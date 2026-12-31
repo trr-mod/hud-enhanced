@@ -52,7 +52,7 @@ void technical::lines(panel::Lines& to) {
 
 void technical::init(trml::Mod& mod) {
     panel::section(mod, sections::TECHNICAL, "technical", "tech_at", panel::TOP_RIGHT, 540, lines);
-    on[SPEED] = mod.toggle("speed", "Speed", true, {.desc = "How far Lara moves along the ground in one of the game's 30 steps a second. A block of the level is 1024 long."});
+    on[SPEED] = mod.toggle("speed", "Speed", true, {.desc = "How far Lara moves along the ground in one of the game's 30 steps a second. A block of the level is 1024 units long."});
     on[UP] = mod.toggle("speed_up", "Vertical speed", true, {.desc = "The same, up (+) and down (-)."});
     on[POSITION] = mod.toggle("position", "Position (X, Y, Z)", true, {.desc = "Where Lara is in the level, in the game's own units: a block is 1024 long, and Y gets smaller as she goes up."});
     on[ANGLE] = mod.toggle("angle", "Angle", true, {.desc = "Which way Lara is facing, in degrees from 0 to 360."});

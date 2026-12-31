@@ -169,7 +169,7 @@ void panel::init(trml::Mod& mod) {
     // (Its id is from when there was only the clock.)
     moves = mod.choice("clock_moves", "Position of the information", {"Fixed", "Dynamic"}, 1,
                        {.desc = "For all the information below. Fixed: always clear of where the bars and the ammo can appear. "
-                                "Dynamic: at the edge of the screen, and it moves only while one of them is there."});
+                                "Dynamic: at the edge of the screen, moving aside only while one of them is shown."});
 }
 
 void panel::section(trml::Mod& mod, sections::Section is, const char* view, const char* row, Place begins, int width, void (*fill)(Lines&)) {
@@ -177,7 +177,7 @@ void panel::section(trml::Mod& mod, sections::Section is, const char* view, cons
     Section& s = g_sections[g_count];
     sections::toggle(mod, is);
     s.where = mod.choice(row, "Where on the screen", {"Top left", "Top", "Top right", "Bottom left", "Bottom", "Bottom right"}, begins,
-                         {.desc = "Where this section is. Those in the same place are one below the other."});
+                         {.desc = "Where this section goes. Sections in the same place are stacked one below the other."});
     sections::key(mod, is);
     s.is = is;
     s.width = width;

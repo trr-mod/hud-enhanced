@@ -1,29 +1,39 @@
 # TRR Mod: HUD Enhanced
 
 More information on screen in **Tomb Raider I-III Remastered**: a level clock with your best times, counters for secrets, kills and items,
-numbers on the bars, damage numbers above enemies and technical data. Every section has its own switch, position and key. Requires
+numbers on the bars, damage numbers above enemies and technical data. Every section has its own switch and key, and you choose where it goes. Requires
 [TRR Mod: Loader](https://github.com/trr-mod/loader).
 
 <p align="center"><img src="docs/sections.png" width="800" alt="Clock, counters and technical data in the three games, with the new and with the classic graphics"></p>
 
-Version 1.1.0. For the Steam and GOG versions of the game on Windows (Steam build 25209630, GOG build 60089001912254513).
+Version 1.1.1. For the Steam and GOG versions of the game on Windows (Steam build 25209630, GOG build 60089001912254513). Other versions, such as the one from the
+Epic Games Store, are not supported yet.
 
 **[Download](https://github.com/trr-mod/hud-enhanced/releases/latest)** · [Install](#install) · [What you can show](#what-you-can-show) · [Where it goes](#where-it-goes) · [In detail](#in-detail)
 
 ## Install
 
-You need [TRR Mod: Loader](https://github.com/trr-mod/loader) **1.1.0 or later** installed first. Then, with the game closed:
+You need [TRR Mod: Loader](https://github.com/trr-mod/loader) **1.1.0 or later** installed first. The steps are the same for Steam and GOG. With the game closed:
 
 1. Download the zip from [Releases](https://github.com/trr-mod/hud-enhanced/releases/latest) and extract it anywhere outside the game's folder.
-2. Copy the contents of `dist\1` into the game's folder `1` for Tomb Raider I, `dist\2` into `2` for II and `dist\3` into `3` for III: you only
-   need the games you play. `hud.dll` ends up in their `mods` folder.
+2. Copy the contents of `dist\1` into the game's folder `1` for Tomb Raider I, `dist\2` into `2` for II and `dist\3` into `3` for III. You only
+   need to do this for the games you play. `hud.dll` ends up in their `mods` folder.
 3. Start the game, press **F11**, open **Loader and mods** and switch on `hud.dll`.
 4. Restart the game.
 
+| | |
+|---|---|
+| **Update** | With the game closed, copy the new `hud.dll` over the old one in each `mods` folder. Your settings are kept. If you are coming from 1.0.0, update the loader to 1.1.0 first. |
+| **Switch it off** | Press F11, open **Loader and mods**, switch off `hud.dll` and restart the game. |
+| **Uninstall** | With the game closed, delete `hud.dll` from the `mods` folders. Your settings are in `mods\hud.ini` and your best times in the folder `mods\hud`: delete them too if you do not want to keep them. Your saved games are not changed. |
+
 > [!NOTE]
-> By default every section is off. Press F11, open the **HUD Enhanced** page and switch on *Show this section* in the ones you want.
+> By default every section is off. Press F11, open the **HUD Enhanced** page and switch on *Show this section* in the sections you want. Below it,
+> choose which lines of that section to show.
 
 ## What you can show
+
+The mod has four sections. You can switch each one on by itself, and each line inside a section has its own switch too.
 
 ### Clock
 
@@ -41,12 +51,12 @@ Speed, vertical speed, position, angle, room, animation and frames per second.
 
 ### Bars and enemies
 
-**Numbers on the bars**: the current value and the maximum.
+**Numbers on the bars**: the current value and the maximum, on Lara's bars and on the bars of the biggest enemies.
 
 <p align="center"><img src="docs/bars.png" width="800" alt="Numbers on Lara's health bar and on the bar above an enemy"></p>
 
 **Damage numbers** rise above an enemy each time it is hurt; the hit that kills is larger and red. **Health bar on the target**: a small bar above
-the enemy Lara aims at.
+the enemy Lara is aiming at.
 
 <p align="center"><img src="docs/damage.gif" width="560" alt="Damage numbers rising above the health bar of a monkey in the Jungle"></p>
 
@@ -58,8 +68,9 @@ the enemy Lara aims at.
 
 ## Where it goes
 
-Each section has a switch, a place (top or bottom; left, middle or right) and, if you like, a key that shows or hides it while you play. Sections in
-the same place are stacked one below the other. One key can control more than one section.
+Every section has a switch and, if you like, a key that shows or hides it while you play. One key can control more than one section. The clock,
+the level information and the technical data each have a place on the screen as well (top or bottom; left, middle or right); sections in the
+same place are stacked one below the other.
 
 *Position of the information* is one choice for all three:
 
@@ -74,12 +85,12 @@ Everything is drawn in the game's own font, and follows the new or the classic g
 <details>
 <summary><b>Clock and best times</b></summary>
 
-- The clock and the counters are in all the levels, not in Lara's home. The technical data are there too.
-- A best time counts when the game considers the level completed, also while the clock is hidden. Each level has two, one for a new game and one,
-  after a `+`, for New Game+. The bonus levels, and All Hallows in III, have only the first: in the game they have no New Game+.
-- Challenges do not count, nor does a level left or started again with [TRR Mod: Level Selector](https://github.com/trr-mod/level-selector). If you
-  load a saved game the
-  time goes on from the one saved. A level skipped with a cheat counts as finished.
+- The clock and the counters are shown in all the levels, but not in Lara's home. The technical data are shown there too.
+- A best time counts when the game considers the level completed, even while the clock is hidden. Each level has two best times: one for a new game
+  and one, marked with a `+`, for New Game+. The bonus levels, and All Hallows in III, have only the first: in the game they have no New Game+.
+- Challenges do not count, and neither does an attempt you abandon: a level you leave, or restart with
+  [TRR Mod: Level Selector](https://github.com/trr-mod/level-selector), before finishing it. If you load a saved game, the time goes on from the
+  saved one. A level skipped with a cheat counts as finished.
 - The times are in `mods\hud\times.txt`, a file for each game. To forget one, close the game and delete its line.
 
 </details>
@@ -130,9 +141,9 @@ The values the game uses, read 30 times a second. A block of the level is 1024 u
 - In challenges the maximum is the one the challenge sets.
 - Hits that come nearly together, such as the pellets of the shotgun, are one number. The number is the damage of the hit, even if the enemy had
   less left.
-- Damage shows for the enemy Lara aims at and for those she or the camera has in front of her, not behind a wall.
-- Those who do not really lose hit points have no numbers: Lara's double in I, Sophia in III and, until he changes, Tony.
-- What hurts Lara for a while, such as fire, is one number that grows. With God Mode there is none.
+- Damage is shown for the enemy Lara is aiming at and for those she or the camera has in view, not for those behind a wall.
+- Enemies that do not really lose hit points have no numbers: Lara's double in I, Sophia in III and, until he changes, Tony.
+- Something that hurts Lara for a while, such as fire, is one number that grows. With God Mode there is none.
 
 If another mod already uses the place where the game draws the bars or the ammo, what depends on it is missing, and `loader.log` says so.
 

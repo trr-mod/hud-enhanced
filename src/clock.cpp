@@ -54,7 +54,7 @@ bool clock_hud::init(trml::Mod& mod) {
     const char* const* names = g.index == 2 ? tomb::TR3_LEVELS : g.index == 1 ? tomb::TR2_LEVELS : tomb::TR1_LEVELS;
     best::open(folders::mods + L"hud", names, g.levels);
     panel::section(mod, sections::CLOCK, "clock", "info_at", panel::TOP_LEFT, 360, lines);
-    with_time = mod.toggle("clock", "Time of the level", true, {.desc = "Shows the time of the level while you play, the same the game counts for its statistics."});
+    with_time = mod.toggle("clock", "Time of the level", true, {.desc = "Shows the time of the level while you play, the same one the game counts for its statistics."});
     with_best = mod.toggle("pb", "Best time (PB)", false,
                            {.desc = "Your best time for the level: a new game and New Game+ have one each. With this off the best times are kept all the same."});
     mod.subpage("times", "View PB", "Best times (PB)",

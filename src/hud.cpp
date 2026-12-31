@@ -19,7 +19,7 @@
 #include "technical.h"
 #include "values.h"
 
-TRML_MOD("hud", "HUD Enhanced", "1.1.0", "TRR Mod", TRML_GAME_TR1 | TRML_GAME_TR2 | TRML_GAME_TR3, TRML_BUILD_STEAM | TRML_BUILD_GOG)
+TRML_MOD("hud", "HUD Enhanced", "1.1.1", "TRR Mod", TRML_GAME_TR1 | TRML_GAME_TR2 | TRML_GAME_TR3, TRML_BUILD_STEAM | TRML_BUILD_GOG)
 
 bool mod_init(trml::Mod& mod) {
     tomb::now = &tomb::game(trml::game(), trml::build());
