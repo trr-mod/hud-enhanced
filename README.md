@@ -62,9 +62,13 @@ the enemy Lara is aiming at.
 
 <p align="center"><img src="docs/fight.gif" width="886" alt="Lara shoots an eagle in Tibetan Foothills, with the new and with the classic graphics side by side"></p>
 
+<p align="center"><img src="docs/boss.gif" width="400" alt="A fight with a giant enemy: damage numbers above it, numbers on its health bar at the bottom of the screen and, in red beside Lara's bar, the blow that kills her"> <img src="docs/boss-classic.gif" width="400" alt="The same fight with the classic graphics"></p>
+
 **Damage to Lara**: beside her health bar, how much she has just lost, in red, or got back, in green.
 
 <p align="center"><img src="docs/lara.gif" width="560" alt="What Lara has just lost, in red beside her health bar"></p>
+
+<p align="center"><img src="docs/burning.gif" width="560" alt="Lara on fire in Tomb Raider II: the health she loses adds up in red beside her bar"></p>
 
 ## Where it goes
 
